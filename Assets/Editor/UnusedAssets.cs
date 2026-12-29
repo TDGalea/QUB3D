@@ -5,6 +5,8 @@ using UnityEditor;
 using UnityEngine;
 
 // Lists assets under Assets/ that nothing in the build depends on (scenes, Resources, icons).
+// NOT reliable on its own: it missed that the tile prefab's cubes use "Miss assets/Non Rounded Cube.fbx"
+// (old binary assets don't always report their references). Test a build on a device before deleting.
 public static class UnusedAssets {
     public static void Report () {
         var roots = new List<string> ();
