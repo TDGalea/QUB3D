@@ -127,14 +127,12 @@ public class MainMenuController : MonoBehaviour {
 	public void ColourValueChangeBtn(int dir){           // -1: fewer colours ;; +1: more (practice mode)
 		GameAudio.Click ();
 		GameMode.PracticeColours = GameMode.PracticeColours + (dir > 0 ? 1 : -1);
-		gameControllerScript.colours = GameMode.PracticeColours;
 		RefreshPracticeFields ();
 	}
 
 	public void SpeedValueChangeBtn(int dir){            // -1: slower ;; +1: faster (practice mode)
 		GameAudio.Click ();
 		GameMode.PracticeSpeed = GameMode.PracticeSpeed + (dir > 0 ? 1 : -1);
-		gameControllerScript.fallTimeDelay = GameMode.SpeedToDelay (GameMode.PracticeSpeed);
 		RefreshPracticeFields ();
 	}
 

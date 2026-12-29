@@ -57,7 +57,6 @@ public static class GameMode
     // ---------------------------------------------------------------- scoring
     public const int ClearBase = 150;       // 4-cube clear
     public const int ClearPerExtra = 50;    // each cube beyond 4
-    public const int LostCube = 25;         // top cube knocked off a standing piece
 
     // chainStep: 1 for the first clear after a landing, 2 for the clear that follows from it, ...
     public static int ClearScore (int cubes, int chainStep) {
@@ -66,11 +65,7 @@ public static class GameMode
 
     // ---------------------------------------------------------------- practice settings (saved)
     public static int PracticeSpeed {
-        get {
-            if (!PlayerPrefs.HasKey ("PracticeSpeed"))      // carry over the old menu speed setting
-                PlayerPrefs.SetInt ("PracticeSpeed", Mathf.Clamp (Mathf.RoundToInt (9 - PlayerPrefs.GetFloat ("FallTimeDelay", 0.4f) * 10), MinSpeed, MaxSpeed));
-            return Mathf.Clamp (PlayerPrefs.GetInt ("PracticeSpeed"), MinSpeed, MaxSpeed);
-        }
+        get { return Mathf.Clamp (PlayerPrefs.GetInt ("PracticeSpeed", 5), MinSpeed, MaxSpeed); }
         set { PlayerPrefs.SetInt ("PracticeSpeed", Mathf.Clamp (value, MinSpeed, MaxSpeed)); }
     }
 

@@ -65,6 +65,7 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		copy_FallTimeOffset = fallTimeDelay;
 		scoreText.text = "0";
 		CreateLevelText ();
+		AvoidCutout ();
 
 		// Swipe controls replace the on-screen buttons; CameraFit keeps the board on narrow screens.
 		if (GetComponent<SwipeControls> () == null) gameObject.AddComponent<SwipeControls> ();
@@ -408,6 +409,43 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		rt.anchoredPosition = srt.anchoredPosition + new Vector2 (0, -srt.sizeDelta.y);
 		rt.sizeDelta = new Vector2 (srt.sizeDelta.x * 2f, srt.sizeDelta.y * 0.6f);
 		UpdateLevelText ();
+	}
+
+	// On phones with a camera hole or notch in the screen, move the score (and level) down just
+	// far enough that the top of the digits clears the area Android reports for it (which already
+	// has a little room below the camera itself). Phones without a cutout are left alone.
+	void AvoidCutout () {
+		Rect[] cuts = Screen.cutouts;
+		if (cuts == null || cuts.Length == 0) return;
+		Canvas canvas = scoreText.canvas.rootCanvas;
+		Camera cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+		RectTransform srt = scoreText.rectTransform;
+		Canvas.ForceUpdateCanvases ();
+		Vector3[] c = new Vector3[4];
+		srt.GetWorldCorners (c);
+		Vector2 bl = RectTransformUtility.WorldToScreenPoint (cam, c [0]);
+		Vector2 tr = RectTransformUtility.WorldToScreenPoint (cam, c [2]);
+		float pxPerUnit = (tr.y - bl.y) / srt.rect.height;
+		float glyphTop = DigitTopOnScreen (cam, tr.y);
+		float shift = 0f;
+		foreach (Rect r in cuts) {
+			if (r.xMax < bl.x || r.xMin > tr.x) continue;              // not above the score
+			shift = Mathf.Max (shift, glyphTop - r.yMin);
+		}
+		if (shift <= 0f) return;
+		Vector2 d = new Vector2 (0, -shift / pxPerUnit);
+		srt.anchoredPosition += d;
+		if (levelText != null) levelText.rectTransform.anchoredPosition += d;
+	}
+
+	// Screen y of the top of the score's digits, from the laid-out text ("0" has full digit height).
+	float DigitTopOnScreen (Camera cam, float fallback) {
+		TextGenerator gen = scoreText.cachedTextGenerator;
+		if (gen == null || gen.vertexCount == 0) return fallback;
+		float top = float.MinValue;
+		foreach (UIVertex v in gen.verts) top = Mathf.Max (top, v.position.y);
+		Vector3 world = scoreText.rectTransform.TransformPoint (new Vector3 (0, top / scoreText.pixelsPerUnit, 0));
+		return RectTransformUtility.WorldToScreenPoint (cam, world).y;
 	}
 
 	void UpdateLevelText () {

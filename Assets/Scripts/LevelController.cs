@@ -92,8 +92,6 @@ public class LevelController : MonoBehaviour {
 		yield return new WaitForSeconds(0.5f);
 		gameOverPanel.SetActive (true);
 		SetHighscore (score);
-		yield return new WaitForSeconds(0.5f);
-		gameControllerScript.showInterstitialAd ();            //  show interinstial ads
 	}
 
 

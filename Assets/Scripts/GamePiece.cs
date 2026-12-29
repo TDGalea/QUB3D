@@ -219,7 +219,6 @@ public partial class Game {
 			Vector3 pos = pieceCubes.Count > i ? pieceCubes [i].transform.position : TilePosition (baseRow, baseCol);
 			GameObject boom = Instantiate (explosions [pieceColours [i] - 1], pos, Quaternion.identity) as GameObject;
 			GameAudio.CubeDestroyed ();
-			AddScore (GameMode.LostCube);                  // top cube knocked off: small consolation, as in the original
 			Destroy (boom, 1.5f);
 		}
 
