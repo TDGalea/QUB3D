@@ -99,6 +99,8 @@ public class SwipeControls : MonoBehaviour
         return false;
     }
 
+    public static bool PointerOverButton(Vector2 screenPos) { return IsOverButton(screenPos, out _); }
+
     bool IsOverUI(Vector2 screenPos)
     {
         bool over = IsOverButton(screenPos, out string hit);

@@ -1,0 +1,252 @@
+using UnityEngine;
+using System.Collections;
+using System.Collections.Generic;
+
+// Power bar and specials.
+//
+// POWER is three blocks of four sections, one block per special that can be held. Each 2x2 square
+// cleared fills one section; a full block is a held special (it glows) until spent. With all three
+// full, further 2x2s add nothing. Any held special can be spent on any of the four abilities:
+//   Red    - clear the bottom 3 rows
+//   Green  - clear the middle columns
+//   Blue   - tap a cube to remove every cube of that colour
+//   Yellow - stop automatic dropping for the current piece and the next 3
+// Cubes removed by a special score nothing, but anything that clears after the stack settles scores as usual.
+public partial class Game
+{
+    public enum Special { Rows, Columns, Colour, Freeze }
+
+    public const int PowerSegments = 4, MaxSpecials = 3;
+    public const int RowsCleared = 3;                    // red
+    public const int ColumnsCleared = 3;                 // green: the middle 3 of 7 (the original's 6-wide board used 2)
+    public const int FreezePieces = 4;                   // yellow: current piece + 3 more
+
+    [HideInInspector] public int powerSegments = 0;      // 0..3: sections filled in the block after the full ones
+    [HideInInspector] public int specialsHeld = 0;       // 0..MaxSpecials
+    [HideInInspector] public int freezeRemaining = 0;    // pieces left with automatic drop stopped
+    [HideInInspector] public bool pickingColour = false; // blue special waiting for a tap
+
+    bool specialRunning = false;
+    SpecialsHud hud;
+
+    // ---------------------------------------------------------------- power
+
+    void AddPower (int squares) {
+        for (int i = 0; i < squares; i++) {
+            if (specialsHeld >= MaxSpecials) { powerSegments = 0; break; }   // all blocks full: nothing more to earn
+            powerSegments++;
+            if (powerSegments >= PowerSegments) {
+                powerSegments = 0;
+                specialsHeld++;
+                GameAudio.GainPowerup ();
+                if (hud != null) hud.Flash (specialsHeld - 1);
+            }
+        }
+        RefreshHud ();
+    }
+
+    void RefreshHud () { if (hud != null) hud.Refresh (); }
+
+    public Color ColourOf (int data) { return CubeColour (data); }
+
+    // Screen-space y of the board's lowest visible edge (front edge of the bottom row).
+    public float BoardBottomScreenY () {
+        Camera cam = Camera.main != null ? Camera.main : FindAnyObjectByType<Camera> ();
+        if (cam == null) return Screen.height * 0.25f;
+        float lowest = float.MaxValue;
+        for (int c = 0; c < (int)mapSize.x; c += Mathf.Max (1, (int)mapSize.x - 1)) {
+            Vector3 p = TilePosition (0, c) + new Vector3 (0, 0, -0.5f);
+            lowest = Mathf.Min (lowest, cam.WorldToScreenPoint (p).y);
+        }
+        return lowest;
+    }
+
+    // Testing aid: `adb shell am start -n com.CobraGames.QUB/com.unity3d.player.UnityPlayerActivity --ei debugSpecials 3`
+    // starts every game holding that many specials. Normal launches never set it.
+    void ApplyDebugSpecials () {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try {
+            using (var player = new AndroidJavaClass ("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject> ("currentActivity"))
+            using (var intent = activity.Call<AndroidJavaObject> ("getIntent")) {
+                int n = intent.Call<int> ("getIntExtra", "debugSpecials", 0);
+                if (n > 0) specialsHeld = Mathf.Min (n, MaxSpecials);
+                int p = intent.Call<int> ("getIntExtra", "debugPower", 0);   // part-filled sections, e.g. --ei debugPower 2
+                if (p > 0 && specialsHeld < MaxSpecials) powerSegments = Mathf.Min (p, PowerSegments - 1);
+                int f = intent.Call<int> ("getIntExtra", "debugFill", 0);   // pre-filled rows, no same colours touching
+                for (int m = 0; m < Mathf.Min (f, (int)mapSize.y - 2); m++)
+                    for (int c = 0; c < (int)mapSize.x; c++)
+                        cellData [m, c] = 1 + (m + c) % 3;
+                RefreshHud ();
+            }
+        } catch (System.Exception) { }
+#endif
+    }
+
+    // ---------------------------------------------------------------- automatic drop (yellow)
+
+    void ScheduleFall () {
+        if (freezeRemaining > 0) return;                 // frozen: only the player moves it down
+        Invoke ("FallDown", fallTimeDelay);
+    }
+
+    void OnPieceLanded () {
+        if (freezeRemaining > 0) { freezeRemaining--; RefreshHud (); }
+    }
+
+    // ---------------------------------------------------------------- using specials
+
+    public bool CanUseSpecial {
+        get { return specialsHeld > 0 && pieceActive && controlEnabled && !gameOver && !specialRunning && Time.timeScale > 0; }
+    }
+
+    public void UseSpecial (Special s) {
+        if (s == Special.Colour && pickingColour) { CancelColourPick (); return; }   // tap blue again to back out
+        if (!CanUseSpecial) return;
+        switch (s) {
+        case Special.Rows:    StartCoroutine (RunClear (RowCells ())); break;
+        case Special.Columns: StartCoroutine (RunClear (ColumnCells ())); break;
+        case Special.Colour:  BeginColourPick (); break;
+        case Special.Freeze:
+            if (freezeRemaining > 0) return;              // already frozen: keep it for later
+            Spend ();
+            freezeRemaining = FreezePieces;
+            CancelInvoke ("FallDown");
+            break;
+        }
+        RefreshHud ();
+    }
+
+    void Spend () {
+        specialsHeld--;                                  // any part-filled progress moves down into the freed block
+        GameAudio.UsePowerup ();
+    }
+
+    // Waves of cells, bottom row first.
+    List<List<Vector2Int>> RowCells () {
+        var waves = new List<List<Vector2Int>> ();
+        for (int r = 0; r < RowsCleared && r < (int)mapSize.y; r++) waves.Add (OccupiedInRow (r, 0, (int)mapSize.x - 1));
+        return waves;
+    }
+
+    List<List<Vector2Int>> ColumnCells () {
+        int first = ((int)mapSize.x - ColumnsCleared) / 2;
+        var waves = new List<List<Vector2Int>> ();
+        for (int r = 0; r < (int)mapSize.y; r++) waves.Add (OccupiedInRow (r, first, first + ColumnsCleared - 1));
+        return waves;
+    }
+
+    List<List<Vector2Int>> ColourCells (int colour) {
+        var waves = new List<List<Vector2Int>> ();
+        for (int r = 0; r < (int)mapSize.y; r++) {
+            var row = new List<Vector2Int> ();
+            for (int c = 0; c < (int)mapSize.x; c++) if (cellData [r, c] == colour) row.Add (new Vector2Int (r, c));
+            waves.Add (row);
+        }
+        return waves;
+    }
+
+    List<Vector2Int> OccupiedInRow (int r, int c0, int c1) {
+        var row = new List<Vector2Int> ();
+        for (int c = c0; c <= c1; c++) if (cellData [r, c] != 0) row.Add (new Vector2Int (r, c));
+        return row;
+    }
+
+    // Pauses the piece, blows the cells away a row at a time, lets the stack settle (clearing any
+    // clusters that form, scored as usual), then hands control back.
+    IEnumerator RunClear (List<List<Vector2Int>> waves) {
+        Spend ();
+        specialRunning = true;
+        controlEnabled = false;
+        CancelInvoke ("FallDown");
+        RefreshHud ();
+        SyncCellDisplay ();
+
+        // One cube at a time, left to right, bottom to top (waves are rows, each already left to right).
+        bool first = true;
+        foreach (var wave in waves)
+            foreach (Vector2Int cellRC in wave) {
+                int colour = cellData [cellRC.x, cellRC.y];
+                if (colour <= 0) continue;
+                if (!first) yield return new WaitForSeconds (CubeDestroyInterval);
+                first = false;
+                GameObject boom = Instantiate (explosions [colour - 1], cell [cellRC.x * (int)mapSize.x + cellRC.y].transform.position, Quaternion.identity) as GameObject;
+                Destroy (boom, 1.5f);
+                GameAudio.CubeDestroyed ();
+                cellData [cellRC.x, cellRC.y] = 0;
+            }
+        yield return new WaitForSeconds (ClearEndDelay);
+        yield return StartCoroutine (ResolveBoard (Vector2.zero));
+
+        specialRunning = false;
+        if (pieceActive && !gameOver) {
+            controlEnabled = true;
+            ScheduleFall ();
+        }
+        RefreshHud ();
+    }
+
+    // ---------------------------------------------------------------- blue: pick a colour
+
+    void BeginColourPick () {
+        pickingColour = true;
+        controlEnabled = false;                          // swipes do nothing while choosing
+        CancelInvoke ("FallDown");
+        if (hud != null) hud.ShowHint ("TAP A COLOUR");
+    }
+
+    void CancelColourPick () {
+        pickingColour = false;
+        if (hud != null) hud.ShowHint (null);
+        if (pieceActive && !gameOver) { controlEnabled = true; ScheduleFall (); }
+        RefreshHud ();
+    }
+
+    void UpdateColourPick () {
+        if (!pickingColour || Time.timeScale == 0) return;
+        Vector2 pos;
+        if (Input.touchCount > 0) {
+            Touch t = Input.GetTouch (0);
+            if (t.phase != TouchPhase.Ended) return;
+            pos = t.position;
+        } else if (Input.GetMouseButtonUp (0)) {
+            pos = Input.mousePosition;
+        } else return;
+        if (SwipeControls.PointerOverButton (pos)) return;   // the HUD buttons handle themselves
+
+        int colour = ColourAtScreen (pos);
+        if (colour <= 0) return;                             // missed: keep waiting
+        pickingColour = false;
+        if (hud != null) hud.ShowHint (null);
+        controlEnabled = true;                               // RunClear expects to take control from an active piece
+        StartCoroutine (RunClear (ColourCells (colour)));
+    }
+
+    // Colour of the board cube (or falling-piece cube) nearest the tap, within about a cube's width.
+    int ColourAtScreen (Vector2 screen) {
+        Camera cam = Camera.main != null ? Camera.main : FindAnyObjectByType<Camera> ();
+        if (cam == null) return 0;
+        float best = float.MaxValue; int bestColour = 0;
+        float cellPx = CellScreenSize (cam);
+        for (int r = 0; r < (int)mapSize.y; r++)
+            for (int c = 0; c < (int)mapSize.x; c++) {
+                if (cellData [r, c] == 0) continue;
+                Vector3 p = cam.WorldToScreenPoint (cell [r * (int)mapSize.x + c].transform.position + Vector3.up * 0.5f);
+                float d = Vector2.Distance (screen, p);
+                if (d < best) { best = d; bestColour = cellData [r, c]; }
+            }
+        for (int i = 0; i < pieceCubes.Count && i < pieceColours.Length; i++) {
+            if (pieceCubes [i] == null) continue;
+            Vector3 p = cam.WorldToScreenPoint (pieceCubes [i].transform.position);
+            float d = Vector2.Distance (screen, p);
+            if (d < best) { best = d; bestColour = pieceColours [i]; }
+        }
+        return best <= cellPx * 0.75f ? bestColour : 0;
+    }
+
+    float CellScreenSize (Camera cam) {
+        Vector3 a = cam.WorldToScreenPoint (TilePosition (0, 0));
+        Vector3 b = cam.WorldToScreenPoint (TilePosition (0, 1));
+        return Mathf.Max (40f, Vector2.Distance (a, b));
+    }
+}

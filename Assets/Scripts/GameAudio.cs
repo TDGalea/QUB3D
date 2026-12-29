@@ -17,6 +17,8 @@ public class GameAudio : MonoBehaviour
     public const float CubeDestroyVolume = 0.55f;
     public const float Destroy2x2Volume = 0.4f;
     public const float GameEndVolume = 1f;
+    public const float GainPowerupVolume = 0.45f;   // +6.7 dB
+    public const float UsePowerupVolume = 0.55f;    // +5.1 dB
     const int SfxVoices = 10;
 
     enum Track { None, Menu, Gameplay }
@@ -166,4 +168,6 @@ public class GameAudio : MonoBehaviour
     public static void CubeDestroyed () { PlaySfx (Bank.cubeDestroy, 1f, CubeDestroyVolume); }
     public static void Destroy2x2 () { PlaySfx (Bank.destroy2x2, 1f, Destroy2x2Volume); }
     public static void GameEnd () { PlaySfx (Bank.gameEnd, 1f, GameEndVolume); }
+    public static void GainPowerup () { PlaySfx (Bank.gainPowerup, 1f, GainPowerupVolume); }
+    public static void UsePowerup () { PlaySfx (Bank.usePowerup, 1f, UsePowerupVolume); }
 }

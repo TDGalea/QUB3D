@@ -75,6 +75,8 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		}
 
 		GenerateMap ();
+		hud = SpecialsHud.Create (this, scoreText);      // after the board exists (icons take the cube colours)
+		ApplyDebugSpecials ();
 	}
 
 	void LateUpdate(){            // Update cell GameObject realtime 
@@ -280,30 +282,37 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 	// After a piece lands: let any unsupported cube (e.g. a partner left hanging) fall first, then look for
 	// clusters; clear one, settle again, repeat (chains). Finally spawn the next piece.
 	IEnumerator DestroyerUpdate (Vector2 landedCell) {
+		yield return StartCoroutine (ResolveBoard (landedCell));
+		StartWave ();
+	}
+
+	// Settle loose cubes, clear a cluster, repeat until nothing more clears (chains score more each step).
+	IEnumerator ResolveBoard (Vector2 firstCell) {
 		int chainStep = 0;
 		while (true) {
 			yield return StartCoroutine (Settle ());
-			if (!FindCluster (landedCell)) break;
+			if (!FindCluster (firstCell)) break;
 			chainStep++;
 			yield return StartCoroutine (ClearCluster (chainStep));
 		}
 		destroy = false;
-		StartWave ();
 	}
 
-	// Drops every floating cube as far as it goes, one row per step.
+	// Drops every floating cube as far as it goes. All of them fall together, one row per step,
+	// so a whole tower comes down as one. Scanning upward, a cube moved down leaves a gap that the
+	// cube above it moves into in the same step; each cube still moves at most one row per step.
 	IEnumerator Settle () {
-		for (int m = 0; m < mapSize.y; m++) {
-			for (int n = 0; n < mapSize.x; n++) {
-				if (cellData [m,n] == 0) continue;
-				int i = m;
-				while ((i > 0) && (cellData [i-1,n] == 0)) {
-					cellData [i-1,n] = cellData [i,n];
-					cellData [i,n] = 0;
-					i--;
-					yield return new WaitForSeconds (SettleStepTime);
+		while (true) {
+			bool moved = false;
+			for (int m = 1; m < mapSize.y; m++)
+				for (int n = 0; n < mapSize.x; n++) {
+					if (cellData [m,n] == 0 || cellData [m-1,n] != 0) continue;
+					cellData [m-1,n] = cellData [m,n];
+					cellData [m,n] = 0;
+					moved = true;
 				}
-			}
+			if (!moved) yield break;
+			yield return new WaitForSeconds (SettleStepTime);
 		}
 	}
 
@@ -331,7 +340,7 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		List<Vector2Int> squares = FindSquares (adjSameDataCells);
 		List<SquareOutline> outlines = new List<SquareOutline> ();
 		foreach (Vector2Int sq in squares) outlines.Add (SquareOutline.Create (SquareBounds (sq), CubeColour (cellData [sq.x, sq.y])));
-		powerupPoints += squares.Count;
+		AddPower (squares.Count);
 
 		yield return new WaitForSeconds (ClearStartDelay);
 		if (PlayerPrefs.GetInt ("VibrationEnabled") == 1) {
@@ -421,8 +430,6 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 	const float SettleStepTime = 0.05f;       // a loose cube falling one row
 	const float ClearEndDelay = 0.25f;        // last destroy -> blocks above fall (2x2 outline fades out here)
 
-	[HideInInspector]
-	public int powerupPoints = 0;             // +1 per 2x2 square cleared; for the future powerup meter
 
 	// Non-overlapping 2x2 squares inside a cluster, as their lowest (row, col) corner.
 	static List<Vector2Int> FindSquares (List<Vector2> cluster) {

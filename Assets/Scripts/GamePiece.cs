@@ -83,7 +83,7 @@ public partial class Game {
 		BuildPieceView ();
 		pieceActive = true;
 		controlEnabled = true;
-		Invoke ("FallDown", fallTimeDelay);
+		ScheduleFall ();
 	}
 
 	// ---------------------------------------------------------------- gravity
@@ -94,7 +94,7 @@ public partial class Game {
 		Quaternion fromRot;
 
 		if (standing) {
-			if (TipFromStanding (0, -1, out fromRot)) { Animate (fromPos, fromRot); GameAudio.MoveDown (); Invoke ("FallDown", fallTimeDelay); }
+			if (TipFromStanding (0, -1, out fromRot)) { Animate (fromPos, fromRot); GameAudio.MoveDown (); ScheduleFall (); }
 			else LandPiece ();
 		}
 		else if (dRow == 0) {                                     // lying across: drop a row
@@ -104,7 +104,7 @@ public partial class Game {
 				baseRow--;
 				Animate (fromPos, Quaternion.identity);
 				GameAudio.MoveDown ();
-				Invoke ("FallDown", fallTimeDelay);
+				ScheduleFall ();
 			}
 			else LandPiece ();
 		}
@@ -115,7 +115,7 @@ public partial class Game {
 				StandUp (out fromRot);
 				Animate (fromPos, fromRot);
 				GameAudio.MoveDown ();
-				Invoke ("FallDown", fallTimeDelay);
+				ScheduleFall ();
 			}
 			else LandPiece ();
 		}
@@ -208,6 +208,7 @@ public partial class Game {
 	// ---------------------------------------------------------------- landing
 
 	void LandPiece () {
+		OnPieceLanded ();
 		pieceActive = false;
 		controlEnabled = false;
 		CancelInvoke ("FallDown");
@@ -301,6 +302,7 @@ public partial class Game {
 
 	void Update () {
 		UpdateLevelPulse ();
+		UpdateColourPick ();
 		UpdatePieceAnimation ();
 	}
 

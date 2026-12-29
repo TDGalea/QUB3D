@@ -19,6 +19,11 @@ public static class QubBuild
     {
         string output = GetArg("-buildOutput") ?? "Builds/QUB3D.apk";
 
+        // Unity normally kills any adb server it didn't start (and its own on exit), which drops the
+        // phone's wireless debugging connection after every build. Leave the user's adb alone.
+        EditorPrefs.SetBool("AndroidADBKillExternalInstance", false);
+        EditorPrefs.SetBool("AndroidADBKillServerOnExit", false);
+
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
 

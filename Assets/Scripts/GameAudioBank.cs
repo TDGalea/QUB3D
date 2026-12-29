@@ -14,7 +14,7 @@ public class GameAudioBank : ScriptableObject
     public AudioClip cubeMoveHoriz;
     public AudioClip gameEnd;
 
-    [Header("Future: powerups")]
+    [Header("Powerups")]
     public AudioClip destroy2x2;
     public AudioClip gainPowerup;
     public AudioClip usePowerup;

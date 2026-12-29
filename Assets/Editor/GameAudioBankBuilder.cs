@@ -30,9 +30,8 @@ public static class GameAudioBankBuilder
         bank.cubeMoveHoriz = Load(Sfx + "Cube Move Horis.wav", ref ok);
         bank.gameEnd       = Load(Sfx + "Game End.wav", ref ok);
         bank.destroy2x2    = Load(Sfx + "2x2 Destroy.wav", ref ok);
-        // Future powerup sounds (gain/use): not referenced yet, so they don't go into the APK.
-        bank.gainPowerup = null;
-        bank.usePowerup = null;
+        bank.gainPowerup   = Load(Sfx + "Gain Powerup.wav", ref ok);
+        bank.usePowerup    = Load(Sfx + "Use Powerup.wav", ref ok);
 
         EditorUtility.SetDirty(bank);
         AssetDatabase.SaveAssets();
