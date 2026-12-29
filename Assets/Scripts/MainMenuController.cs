@@ -210,6 +210,7 @@ public class MainMenuController : MonoBehaviour {
 		} 
 		else {
 			PlayerPrefs.SetInt ("VibrationEnabled", 1);
+			Haptics.Confirm ();
 		}
 
 		if(PlayerPrefs.GetInt ("VibrationEnabled")==1){

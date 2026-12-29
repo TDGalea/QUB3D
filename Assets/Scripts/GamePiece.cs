@@ -219,6 +219,7 @@ public partial class Game {
 			Vector3 pos = pieceCubes.Count > i ? pieceCubes [i].transform.position : TilePosition (baseRow, baseCol);
 			GameObject boom = Instantiate (explosions [pieceColours [i] - 1], pos, Quaternion.identity) as GameObject;
 			GameAudio.CubeDestroyed ();
+			Haptics.CubeDestroyed ();
 			Destroy (boom, 1.5f);
 		}
 

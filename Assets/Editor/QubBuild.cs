@@ -32,6 +32,7 @@ public static class QubBuild
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
         EditorUserBuildSettings.buildAppBundle = false;
         AppIdentity.Apply();
+        AudioConfig.Apply();
         if (!ConfigureSigning()) { EditorApplication.Exit(1); return; }
 
         if (!GameAudioBankBuilder.Refresh() || !OutlineMaterialBuilder.Refresh()) { EditorApplication.Exit(1); return; }

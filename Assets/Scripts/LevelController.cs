@@ -150,6 +150,7 @@ public class LevelController : MonoBehaviour {
 			GameAudio.Click ();
 		}
 		PlayerPrefs.SetInt ("VibrationEnabled", 1);
+		Haptics.Confirm ();
 		vibEnablerBtn.SetActive (true);
 		vibDisablBtn.SetActive (false);
 	}

@@ -230,9 +230,7 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 	void Check(Vector2 checkingCell,bool primaryCheck=false){
 		if ((primaryCheck) && (checkingCell.x == mapSize.y - 1) && (!gameOver)) {    // if game over
 			gameOver = true;
-			if (PlayerPrefs.GetInt ("VibrationEnabled") == 1) {
-				Handheld.Vibrate ();
-			}
+			Haptics.GameOver ();
 			GameAudio.GameEnd ();
 			nextTile1.SetActive(false);
 			nextTile2.SetActive (false);
@@ -349,9 +347,6 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		AddPower (squares.Count);
 
 		yield return new WaitForSeconds (ClearStartDelay);
-		if (PlayerPrefs.GetInt ("VibrationEnabled") == 1) {
-			Handheld.Vibrate ();
-		}
 		for (int ind = 0; ind < adjSameDataCells.Count; ind++) {
 			if (ind > 0) yield return new WaitForSeconds (CubeDestroyInterval);
 			int r = (int)adjSameDataCells [ind].x, c = (int)adjSameDataCells [ind].y;
@@ -359,6 +354,7 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 			Destroy (newExplosion, 1.5f);
 			if (ind == 0 && squares.Count > 0) GameAudio.Destroy2x2 ();
 			GameAudio.CubeDestroyed ();              // one per cube
+			Haptics.CubeDestroyed ();
 			cellData [r, c] = 0;
 		}
 		int addScore = GameMode.ClearScore (adjSameDataCells.Count, chainStep);

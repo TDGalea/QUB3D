@@ -20,6 +20,10 @@ public class GameAudio : MonoBehaviour
     public const float GainPowerupVolume = 0.45f;   // +6.7 dB
     public const float UsePowerupVolume = 0.55f;    // +5.1 dB
     const int SfxVoices = 10;
+    // Sideways moves: each move keeps its own sound, but when a new one starts, any still ringing
+    // fade out quickly instead of piling up (a long swipe fires several within one sound's length).
+    const int HorizVoices = 4;
+    const float HorizTailFade = 0.06f;      // seconds for an overlapped move sound to fade away
 
     enum Track { None, Menu, Gameplay }
 
@@ -28,6 +32,9 @@ public class GameAudio : MonoBehaviour
     AudioSource menuSrc, gameSrc;
     AudioSource[] sfx;
     int nextVoice;
+    AudioSource[] horiz;
+    float[] horizFade;      // volume per second while a move sound fades out; 0 = not fading
+    int nextHoriz;
     Track current = Track.None;
     float musicVolume = 1f;
     bool volumeAdopted, fading;
@@ -56,6 +63,9 @@ public class GameAudio : MonoBehaviour
         gameSrc = NewSource (bank.gameplayMusic, true);
         sfx = new AudioSource[SfxVoices];
         for (int i = 0; i < SfxVoices; i++) sfx [i] = NewSource (null, false);
+        horiz = new AudioSource[HorizVoices];
+        horizFade = new float[HorizVoices];
+        for (int i = 0; i < HorizVoices; i++) horiz [i] = NewSource (null, false);
     }
 
     AudioSource NewSource (AudioClip clip, bool loop) {
@@ -120,6 +130,12 @@ public class GameAudio : MonoBehaviour
 
     void Update () {
         if (menuSrc == null) return;
+        for (int i = 0; i < HorizVoices; i++) {
+            if (horizFade [i] <= 0f) continue;
+            AudioSource s = horiz [i];
+            s.volume = Mathf.MoveTowards (s.volume, 0f, horizFade [i] * Time.unscaledDeltaTime);
+            if (s.volume <= 0f || !s.isPlaying) { s.Stop (); horizFade [i] = 0f; }
+        }
         if (fading) {
             float step = Time.unscaledDeltaTime * musicVolume / CrossfadeTime;
             float menuTarget = current == Track.Menu ? musicVolume : 0f;
@@ -163,7 +179,20 @@ public class GameAudio : MonoBehaviour
 
     public static void Click () { PlaySfx (Bank.cubeMoveDown, 1f, MoveDownVolume); }       // menu buttons
     public static void MoveDown () { PlaySfx (Bank.cubeMoveDown, 1f, MoveDownVolume); }
-    public static void MoveHoriz () { PlaySfx (Bank.cubeMoveHoriz, 1f, MoveHorizVolume); }
+    public static void MoveHoriz () {
+        if (Bank.cubeMoveHoriz == null || !SoundEnabled) return;
+        var g = I;
+        for (int i = 0; i < HorizVoices; i++)
+            if (g.horiz [i].isPlaying && g.horizFade [i] <= 0f) g.horizFade [i] = g.horiz [i].volume / HorizTailFade;
+        AudioSource s = g.horiz [g.nextHoriz];
+        g.horizFade [g.nextHoriz] = 0f;
+        g.nextHoriz = (g.nextHoriz + 1) % HorizVoices;
+        s.Stop ();
+        s.clip = Bank.cubeMoveHoriz;
+        s.pitch = 1f;
+        s.volume = MoveHorizVolume;
+        s.Play ();
+    }
     public static void Land () { PlaySfx (Bank.cubeMoveDown, LandPitch, MoveDownVolume); }
     public static void CubeDestroyed () { PlaySfx (Bank.cubeDestroy, 1f, CubeDestroyVolume); }
     public static void Destroy2x2 () { PlaySfx (Bank.destroy2x2, 1f, Destroy2x2Volume); }

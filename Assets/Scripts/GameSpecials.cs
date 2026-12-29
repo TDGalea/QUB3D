@@ -173,6 +173,7 @@ public partial class Game
                 GameObject boom = Instantiate (explosions [colour - 1], cell [cellRC.x * (int)mapSize.x + cellRC.y].transform.position, Quaternion.identity) as GameObject;
                 Destroy (boom, 1.5f);
                 GameAudio.CubeDestroyed ();
+                Haptics.CubeDestroyed ();
                 cellData [cellRC.x, cellRC.y] = 0;
             }
         yield return new WaitForSeconds (ClearEndDelay);
