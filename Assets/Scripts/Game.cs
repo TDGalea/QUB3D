@@ -49,9 +49,13 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		levelControllerScript = GameObject.FindGameObjectWithTag ("LevelDataController").GetComponent<LevelController> ();
 		gameControllerScript = GameObject.FindGameObjectWithTag ("GameDataController").GetComponent<GameController> ();
 		levelControllerScript.gameScript = this.gameObject.GetComponent<Game> ();
-		if (GameMode.Practice) {
-			colours = GameMode.PracticeColours;
-			fallTimeDelay = GameMode.SpeedToDelay (GameMode.PracticeSpeed);
+		practiceSpeed = GameMode.PracticeSpeed;
+		practiceColours = GameMode.PracticeColours;
+		if (LoadResume ()) {
+			// continuing a saved game: LoadResume set the level / practice settings
+		} else if (GameMode.Practice) {
+			colours = practiceColours;
+			fallTimeDelay = GameMode.SpeedToDelay (practiceSpeed);
 		} else {
 			level = 1;
 			colours = GameMode.LevelColours (level);
@@ -77,6 +81,7 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 
 		GenerateMap ();
 		hud = SpecialsHud.Create (this, scoreText);      // after the board exists (icons take the cube colours)
+		UpdateLevelText ();                              // a continued game may start above level 1
 		UiSkin.Apply (scoreText.canvas.rootCanvas.transform);
 		foreach (string n in new[] { "Vibration Enabler Btn", "Vibration Disabler Btn" }) {      // match the other pause toggles
 			Transform t = FindDeep (scoreText.canvas.rootCanvas.transform, n);
@@ -545,7 +550,12 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 				cellData [y, x] = 0;
 			}
 		}
-		StartWave (true);
+		if (resume != null) {
+			ApplyResumeBoard ();
+			StartCoroutine (ResumePlay ());
+		} else {
+			StartWave (true);
+		}
 	}
 
 	// The original grid texture has ~1px lines on a 200px tile, which vanish once the cells are

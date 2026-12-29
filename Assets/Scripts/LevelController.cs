@@ -2,6 +2,7 @@
 using System.Collections;
 using UnityEngine.SceneManagement;
 using System;
+using UnityEngine.UI;
 
 public class LevelController : MonoBehaviour {
 
@@ -84,6 +85,7 @@ public class LevelController : MonoBehaviour {
 	public void GameOver(int score){
 		gameScript.enabled = false;
 		gameOver = true;
+		Game.DeleteSave (GameMode.Practice);       // nothing to continue
 		Debug.Log ("Game Over");
 		GameAudio.StopMusic ();                   // game over screen has no music
 		StartCoroutine (GameEnd (score));
@@ -93,6 +95,7 @@ public class LevelController : MonoBehaviour {
 		gameOverPanel.SetActive (true);
 		SetHighscore (score);
 	}
+
 
 
 	public void Pause(){
@@ -168,19 +171,26 @@ public class LevelController : MonoBehaviour {
 			GameAudio.Click ();
 		}
 		Time.timeScale = 1;
+		if (!gameOver && gameScript != null) gameScript.SaveState ();     // continue it later from the menu
 		SimpleSceneFader.ChangeSceneWithFade("Main_Menu");
 	}
 
-	void SetHighscore(int currentGameScore){    // arcade and practice have separate top-7 tables
+	// Arcade and practice have separate top-10 tables. A score that places asks for a name first.
+	void SetHighscore(int currentGameScore){
 		bool practice = GameMode.Practice;
 		string detail = practice
-			? "S" + GameMode.PracticeSpeed + " C" + GameMode.PracticeColours
-			: "LV " + (gameScript != null ? gameScript.level : 1);
-		int rank = Leaderboard.Submit (practice, currentGameScore, detail);
-		if (rank == 1) {
-			highscoreText.gameObject.SetActive (true);
-			Instantiate (glitter, transform.position, Quaternion.identity);
-		}
+			? "S" + gameScript.practiceSpeed + " C" + gameScript.practiceColours
+			: "LV " + gameScript.level;
+		int rank = Leaderboard.RankFor (practice, currentGameScore);
+		if (rank == 0) return;
+		Text style = highscoreText.GetComponent<Text> ();
+		NameEntry.Show (gameOverPanel.GetComponentInParent<Canvas> ().rootCanvas, style.font, rank, Leaderboard.LastName, name => {
+			Leaderboard.Submit (practice, currentGameScore, name, detail);
+			if (rank == 1) {
+				highscoreText.gameObject.SetActive (true);
+				Instantiate (glitter, transform.position, Quaternion.identity);
+			}
+		});
 	}
 
 }

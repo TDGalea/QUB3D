@@ -46,8 +46,11 @@ public class MainMenuController : MonoBehaviour {
 		else{
 			vibrationEnabled.text="OFF";
 		}
+		Leaderboard.ClearOldTables ();
 		BuildModePanel ();
+		BuildHighscoreRows ();
 		BuildHighscoreTabs ();
+		BuildVolumeSliders ();
 		SkinMenu ();
 		RefreshPracticeFields ();
 		HighScoreDisplay ();
@@ -60,13 +63,26 @@ public class MainMenuController : MonoBehaviour {
 				inSettings = false;
 				inHighscore = false;
 			} else {
-				Application.Quit ();
+				Exit ();
 			}
 		}
 	}
 
-	public void StartArcade () { GameMode.Practice = false; NewGame (); }
-	public void StartPractice () { GameMode.Practice = true; NewGame (); }
+	public void StartArcade () { StartMode (false); }
+	public void StartPractice () { StartMode (true); }
+
+	// A saved game for this mode? Offer to continue it, or throw it away and start fresh.
+	void StartMode (bool practice) {
+		GameMode.Practice = practice;
+		Game.ResumeRequested = false;
+		if (!Game.HasSave (practice)) { NewGame (); return; }
+		GameAudio.Click ();
+		UiKit.Ask (mainMenuBtns.GetComponentInParent<Canvas> ().rootCanvas, MenuFont, "CONTINUE PREVIOUS GAME?",
+			() => { Game.ResumeRequested = true; NewGame (); },
+			() => { Game.DeleteSave (practice); NewGame (); });
+	}
+
+	Font MenuFont { get { return mainMenuBtns.transform.Find ("Game Name Text").GetComponent<Text> ().font; } }
 
 	public void OpenModePanel () {
 		GameAudio.Click ();
@@ -106,10 +122,31 @@ public class MainMenuController : MonoBehaviour {
 		inSettings = true;
 	}
 
+	// Game over sound, fade to black (music fades with it), a moment's silence, then quit.
 	public void Exit(){
-		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			GameAudio.Click ();
+		if (exiting) return;
+		exiting = true;
+		StartCoroutine (ExitSequence ());
+	}
+
+	bool exiting;
+	const float ExitPause = 0.25f;
+
+	IEnumerator ExitSequence () {
+		Canvas canvas = mainMenuBtns.GetComponentInParent<Canvas> ().rootCanvas;
+		RectTransform black = UiKit.Overlay (canvas, "Exit Fade", 0f);       // also blocks further taps
+		Image img = black.GetComponent<Image> ();
+		AudioClip end = GameAudio.Bank.gameEnd;
+		bool sound = PlayerPrefs.GetInt ("SoundEnabled") == 1 && end != null;
+		float fade = sound ? end.length : 1f;
+		if (sound) GameAudio.GameEnd ();
+		GameAudio.FadeOutMusic (fade);
+		for (float t = 0; t < fade; t += Time.unscaledDeltaTime) {
+			img.color = new Color (0, 0, 0, t / fade);
+			yield return null;
 		}
+		img.color = Color.black;
+		yield return new WaitForSecondsRealtime (ExitPause);
 		Application.Quit ();
 	}
 
@@ -224,8 +261,10 @@ public class MainMenuController : MonoBehaviour {
 	void HighScoreDisplay(){
 		for (int i = 1; i <= Leaderboard.Size; i++) {
 			int sc = Leaderboard.Score (showingPracticeBoard, i);
-			string d = Leaderboard.Detail (showingPracticeBoard, i);
-			highScoreTxt[i-1].text = i + " : " + sc + (sc > 0 && d != "" ? "   " + d : "");
+			HighscoreRow r = rows [i - 1];
+			r.name.text = sc > 0 ? Leaderboard.Name (showingPracticeBoard, i) : "";
+			r.score.text = sc > 0 ? sc.ToString () : "0";
+			r.detail.text = sc > 0 ? Leaderboard.Detail (showingPracticeBoard, i) : "";
 		}
 		if (arcadeTab != null) {
 			arcadeTab.color = showingPracticeBoard ? TabOff : Color.white;
@@ -263,11 +302,12 @@ public class MainMenuController : MonoBehaviour {
 		header.sprite = playIcon.sprite;
 		header.color = playIcon.color;
 
+		const float practiceGap = 55f;          // sets PRACTICE and its settings apart from ARCADE
 		MakeGoRow (toggleRow, modeContent, "ARCADE", -15f, StartArcade);
-		MakeGoRow (toggleRow, modeContent, "PRACTICE", -150f, StartPractice);
-		MoveRow (colourRow, modeContent, -285f);
-		MoveRow (speedRow, modeContent, -420f);
-		SetHeight (modeContent, 570f);
+		MakeGoRow (toggleRow, modeContent, "PRACTICE", -150f - practiceGap, StartPractice);
+		MoveRow (colourRow, modeContent, -285f - practiceGap);
+		MoveRow (speedRow, modeContent, -420f - practiceGap);
+		SetHeight (modeContent, 570f + practiceGap);
 		Rewire (colourRow.Find ("Increase Button").GetComponent<Button> (), () => ColourValueChangeBtn (1));
 		Rewire (colourRow.Find ("Decrease Button").GetComponent<Button> (), () => ColourValueChangeBtn (-1));
 		Rewire (speedRow.Find ("Increase Button").GetComponent<Button> (), () => SpeedValueChangeBtn (1));
@@ -295,7 +335,13 @@ public class MainMenuController : MonoBehaviour {
 				if (t != null) t.text = "GO";
 			} else {
 				Text t = child.GetComponent<Text> ();
-				if (t != null) t.text = label;
+				if (t != null) {
+					t.text = label;
+					t.alignment = TextAnchor.MiddleCenter;          // centred on the row, like COLOURS / SPEED
+					t.raycastTarget = false;                         // its box now overlaps GO: don't swallow the taps
+					RectTransform lrt = (RectTransform)t.transform;
+					lrt.anchoredPosition = new Vector2 (0, lrt.anchoredPosition.y);
+				}
 			}
 		}
 	}
@@ -341,14 +387,89 @@ public class MainMenuController : MonoBehaviour {
 
 	// ARCADE / PRACTICE tabs under the highscore list, cloned from a list entry.
 	void BuildHighscoreTabs () {
-		Text template = highScoreTxt [Leaderboard.Size - 1];
+		Text template = highScoreTxt [highScoreTxt.Length - 1];
 		arcadeTab = MakeTab (template, "ARCADE", -105f, false);
 		practiceTab = MakeTab (template, "PRACTICE", 105f, true);
+		foreach (Text tab in new[] { arcadeTab, practiceTab }) {
+			RectTransform rt = (RectTransform)tab.transform;
+			rt.anchoredPosition = new Vector2 (rt.anchoredPosition.x, RowY (Leaderboard.Size - 1) - 75f);
+		}
+	}
+
+	// ---------------------------------------------------------------- top-10 table
+	// Ten rows of rank / name / score / detail, replacing the scene's seven single-line entries
+	// (kept hidden; their colours give the gold / silver / bronze of the top three).
+
+	struct HighscoreRow { public Text name, score, detail; }
+	HighscoreRow[] rows;
+	const float RowTop = 300f, RowStep = 60f;
+	static float RowY (int i) { return RowTop - i * RowStep; }
+
+	void BuildHighscoreRows () {
+		Transform panel = highscorePanel.transform;
+		Font font = highScoreTxt [0].font;
+		rows = new HighscoreRow[Leaderboard.Size];
+		for (int i = 0; i < Leaderboard.Size; i++) {
+			Color c = i < 3 ? highScoreTxt [i].color : Color.white;
+			float y = RowY (i);
+			// columns fit the narrowest canvas (about 416 units wide), not the 450-unit panel
+			Text rank = UiKit.Label (panel, "Rank " + (i + 1), (i + 1).ToString (), font, 26, new Vector2 (-172, y), new Vector2 (40, 50), TextAnchor.MiddleRight);
+			rows [i].name = UiKit.Label (panel, "Name " + (i + 1), "", font, 26, new Vector2 (-80, y), new Vector2 (130, 50), TextAnchor.MiddleLeft);
+			rows [i].score = UiKit.Label (panel, "Score " + (i + 1), "", font, 26, new Vector2 (55, y), new Vector2 (120, 50), TextAnchor.MiddleRight);
+			rows [i].detail = UiKit.Label (panel, "Detail " + (i + 1), "", font, 17, new Vector2 (157, y), new Vector2 (64, 50), TextAnchor.MiddleRight);
+			rank.color = rows [i].name.color = rows [i].score.color = c;
+			rows [i].detail.color = new Color (c.r, c.g, c.b, 0.7f);
+		}
+		foreach (Text t in highScoreTxt) t.gameObject.SetActive (false);
+	}
+
+	// ---------------------------------------------------------------- volume sliders
+	// Under the MUSIC and SOUND rows in settings. The ON/OFF toggles (here and in the pause menu)
+	// still switch each fully off; the sliders set the level it comes back at.
+
+	void BuildVolumeSliders () {
+		Transform content = settingsPanel.transform.Find ("Settings Scroll View/Viewport/Content");
+		var ordered = new System.Collections.Generic.List<RectTransform> ();
+		foreach (Transform row in content) ordered.Add ((RectTransform)row);
+		ordered.Sort ((a, b) => b.anchoredPosition.y.CompareTo (a.anchoredPosition.y));     // top first
+		const float rowH = 130f, gap = 5f, sliderH = 52f;
+		float y = -10f;
+		foreach (RectTransform row in ordered) {
+			row.anchoredPosition = new Vector2 (row.anchoredPosition.x, y);
+			y -= rowH + gap;
+			string label = RowLabel (row).ToUpperInvariant ();
+			if (label.Contains ("MUSIC") || label.Contains ("SOUND")) {
+				bool music = label.Contains ("MUSIC");
+				label = music ? "MUSIC" : "SOUND";
+				RectTransform holder = UiKit.Rect (content, label + " Volume", Vector2.zero, new Vector2 (row.sizeDelta.x, sliderH));
+				holder.anchorMin = holder.anchorMax = new Vector2 (0.5f, 1f);
+				holder.pivot = new Vector2 (0.5f, 1f);
+				holder.anchoredPosition = new Vector2 (row.anchoredPosition.x, y);
+				Text pct = UiKit.Label (holder, "Level", "", MenuFont, 22, new Vector2 (150, 0), new Vector2 (70, sliderH));   // (the font has no % sign)
+				float start = music ? GameAudio.MusicLevel : GameAudio.SoundLevel;
+				pct.text = Mathf.RoundToInt (start * 100).ToString ();
+				UiKit.Slider (holder, "Slider", new Vector2 (-30, 0), new Vector2 (280, sliderH), start,
+					v => {
+						if (music) GameAudio.SetMusicLevel (v); else GameAudio.SetSoundLevel (v);
+						pct.text = Mathf.RoundToInt (v * 100).ToString ();
+					},
+					() => { PlayerPrefs.Save (); if (!music) GameAudio.Click (); });       // sample the new sound level
+				y -= sliderH + gap;
+			}
+		}
+		SetHeight (content, -y + 10f);
+	}
+
+	static string RowLabel (Transform row) {
+		foreach (Text t in row.GetComponentsInChildren<Text> (true))
+			if (t.GetComponentInParent<Button> (true) == null) return t.text.Trim ();     // (the panel is inactive at start)
+		return "";
 	}
 
 	Text MakeTab (Text template, string label, float x, bool practice) {
 		GameObject go = Instantiate (template.gameObject, template.transform.parent);
 		go.name = label + " Tab";
+		go.SetActive (true);                         // the template row is hidden behind the new table
 		RectTransform rt = (RectTransform)go.transform;
 		RectTransform trt = (RectTransform)template.transform;
 		rt.sizeDelta = new Vector2 (200f, trt.sizeDelta.y);

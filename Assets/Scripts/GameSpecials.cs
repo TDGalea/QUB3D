@@ -73,6 +73,8 @@ public partial class Game
                 if (n > 0) specialsHeld = Mathf.Min (n, MaxSpecials);
                 int p = intent.Call<int> ("getIntExtra", "debugPower", 0);   // part-filled sections, e.g. --ei debugPower 2
                 if (p > 0 && specialsHeld < MaxSpecials) powerSegments = Mathf.Min (p, PowerSegments - 1);
+                int sc = intent.Call<int> ("getIntExtra", "debugScore", 0);   // start with points, e.g. to test name entry
+                if (sc > 0) AddScore (sc);
                 int f = intent.Call<int> ("getIntExtra", "debugFill", 0);   // pre-filled rows, no same colours touching
                 for (int m = 0; m < Mathf.Min (f, (int)mapSize.y - 2); m++)
                     for (int c = 0; c < (int)mapSize.x; c++)

@@ -53,6 +53,32 @@ public static class UiIcons
         return Sprite.Create (tex, new Rect (0, 0, Size, Size), new Vector2 (0.5f, 0.5f), 100f);
     }
 
+    // A horizontal bar for sliders, 9-sliced so it stretches: outlined dark track (filled = false)
+    // or a solid bar (filled = true).
+    public static Sprite Bar (bool filled, Color colour) {
+        return Cached ("BAR:" + filled + ":" + colour, () => {
+            const int w = 96, h = 48;
+            var tex = new Texture2D (w, h, TextureFormat.RGBA32, false);
+            var px = new Color[w * h];
+            Color fill = new Color (colour.r * 0.22f, colour.g * 0.22f, colour.b * 0.22f, 0.92f);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    float d = RoundedBox (new Vector2 (x + 0.5f, y + 0.5f), new Vector2 (w / 2f, h / 2f), new Vector2 (w / 2f - 2, h / 2f - 2), 14);
+                    Color c = Color.clear;
+                    if (filled) c = Over (c, colour, Mathf.Clamp01 (0.5f - d));
+                    else {
+                        if (d < 0) c = fill;
+                        c = Over (c, colour, Mathf.Clamp01 (1f - Mathf.Abs (d + 3f) / 3.5f));
+                    }
+                    px [y * w + x] = c;
+                }
+            tex.SetPixels (px);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.Apply ();
+            return Sprite.Create (tex, new Rect (0, 0, w, h), new Vector2 (0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4 (20, 20, 20, 20));
+        });
+    }
+
     // ---------------------------------------------------------------- glyphs
 
     static Func<Vector2, float> GlyphFn (string name) {

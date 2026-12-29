@@ -79,6 +79,22 @@ public class GameAudio : MonoBehaviour
     }
 
     static bool MusicEnabled { get { return PlayerPrefs.GetInt ("BkMusicEnabled") == 1; } }
+
+    // Volume sliders in settings (0..1), on top of the on/off toggles and the per-sound trims.
+    public static float MusicLevel { get { return PlayerPrefs.GetFloat ("MusicLevel", 1f); } }
+    public static float SoundLevel { get { return PlayerPrefs.GetFloat ("SoundLevel", 1f); } }
+
+    public static void SetMusicLevel (float v) {
+        PlayerPrefs.SetFloat ("MusicLevel", Mathf.Clamp01 (v));
+        var g = I;
+        if (g.fading) return;                                      // the crossfade heads for the new level anyway
+        if (g.current == Track.Menu && g.menuSrc.volume > 0f) g.menuSrc.volume = g.MusicTarget;
+        if (g.current == Track.Gameplay && g.gameSrc.volume > 0f) g.gameSrc.volume = g.MusicTarget;
+    }
+
+    public static void SetSoundLevel (float v) { PlayerPrefs.SetFloat ("SoundLevel", Mathf.Clamp01 (v)); }
+
+    float MusicTarget { get { return musicVolume * MusicLevel; } }
     static bool SoundEnabled { get { return PlayerPrefs.GetInt ("SoundEnabled") == 1; } }
 
     // ------------------------------------------------------------------ music
@@ -93,6 +109,21 @@ public class GameAudio : MonoBehaviour
 
     public static void PlayMenuMusic () { I.SwitchTo (Track.Menu); }
     public static void PlayGameplayMusic () { I.SwitchTo (Track.Gameplay); }
+
+    // Fades the music out over `seconds` (used by the exit sequence).
+    public static void FadeOutMusic (float seconds) { I.StartCoroutine (I.FadeOut (seconds)); }
+
+    System.Collections.IEnumerator FadeOut (float seconds) {
+        fading = false;
+        float m0 = menuSrc.volume, g0 = gameSrc.volume;
+        for (float t = 0; t < seconds; t += Time.unscaledDeltaTime) {
+            float k = 1f - t / seconds;
+            menuSrc.volume = m0 * k;
+            gameSrc.volume = g0 * k;
+            yield return null;
+        }
+        StopMusic ();
+    }
 
     public static void StopMusic () {
         I.menuSrc.Stop ();
@@ -116,8 +147,8 @@ public class GameAudio : MonoBehaviour
 
         if (!playing) {
             // Fresh start: both tracks begin on the same audio sample; only the wanted one is audible.
-            menuSrc.volume = t == Track.Menu ? musicVolume : 0f;
-            gameSrc.volume = t == Track.Gameplay ? musicVolume : 0f;
+            menuSrc.volume = t == Track.Menu ? MusicTarget : 0f;
+            gameSrc.volume = t == Track.Gameplay ? MusicTarget : 0f;
             double start = AudioSettings.dspTime + 0.3;
             if (menuSrc.clip != null) menuSrc.PlayScheduled (start);
             if (gameSrc.clip != null) gameSrc.PlayScheduled (start);
@@ -137,9 +168,9 @@ public class GameAudio : MonoBehaviour
             if (s.volume <= 0f || !s.isPlaying) { s.Stop (); horizFade [i] = 0f; }
         }
         if (fading) {
-            float step = Time.unscaledDeltaTime * musicVolume / CrossfadeTime;
-            float menuTarget = current == Track.Menu ? musicVolume : 0f;
-            float gameTarget = current == Track.Gameplay ? musicVolume : 0f;
+            float step = Time.unscaledDeltaTime * Mathf.Max (MusicTarget, 0.05f) / CrossfadeTime;
+            float menuTarget = current == Track.Menu ? MusicTarget : 0f;
+            float gameTarget = current == Track.Gameplay ? MusicTarget : 0f;
             menuSrc.volume = Mathf.MoveTowards (menuSrc.volume, menuTarget, step);
             gameSrc.volume = Mathf.MoveTowards (gameSrc.volume, gameTarget, step);
             if (Mathf.Approximately (menuSrc.volume, menuTarget) && Mathf.Approximately (gameSrc.volume, gameTarget))
@@ -173,7 +204,7 @@ public class GameAudio : MonoBehaviour
         s.Stop ();
         s.clip = clip;
         s.pitch = pitch;
-        s.volume = volume;
+        s.volume = volume * SoundLevel;
         s.Play ();
     }
 
@@ -190,7 +221,7 @@ public class GameAudio : MonoBehaviour
         s.Stop ();
         s.clip = Bank.cubeMoveHoriz;
         s.pitch = 1f;
-        s.volume = MoveHorizVolume;
+        s.volume = MoveHorizVolume * SoundLevel;
         s.Play ();
     }
     public static void Land () { PlaySfx (Bank.cubeMoveDown, LandPitch, MoveDownVolume); }

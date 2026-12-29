@@ -54,7 +54,11 @@ public partial class Game {
 		controlEnabled = false;
 		int n = firstWave ? 2 : nextWaveCubes;
 		int[] c = new int[n];
-		if (firstWave) {
+		int[] saved = firstWave ? TakeResumePiece () : null;
+		if (saved != null) {
+			n = saved.Length;
+			c = (int[])saved.Clone ();
+		} else if (firstWave) {
 			c [0] = RandomColour ();
 			for (int i = 1; i < n; i++) {
 				do { c [i] = RandomColour (); } while (c [i] == c [i - 1]);
@@ -72,6 +76,7 @@ public partial class Game {
 		dCol = 1;
 		standing = false;
 		SetNewWave ();
+		ApplyResumeNext ();
 
 		for (int i = 0; i < n; i++) {
 			if (!CellFree (CubeRow (i), CubeCol (i))) {     // no room to spawn: game over
