@@ -1,20 +1,17 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
-using GoogleMobileAds.Api;
 
 public class GameController : MonoBehaviour {
 
 	public int currentVersion;                       // increment this field by 1 in every newer versions of the game release
-	public string instiantialID;
+	public string instiantialID;                    // AdMob unit id (unused: ads removed, see _RemovedPlugins/)
 
 	[HideInInspector]
 	public int colours , cameraType;
 	[HideInInspector]
 	public float fallTimeDelay;
-
-	InterstitialAd interstitial;
 
 	void Start () {
 		if (PlayerPrefs.GetInt ("hasPlayed") < 50) {                  // (50 is used to ensure hasPlayed has a value less than 100 which indicates that the game has been played previously...... expect that 100 and 50 as numbers ha no other significance)
@@ -41,8 +38,6 @@ public class GameController : MonoBehaviour {
 
 		DontDestroyOnLoad (this.gameObject);
 
-		RequestInterstitialAds();
-
 		Screen.autorotateToLandscapeLeft = false;
 		Screen.autorotateToLandscapeRight = false;
 		Screen.autorotateToPortrait = true;
@@ -56,33 +51,8 @@ public class GameController : MonoBehaviour {
 
 	}
 
-	private void RequestInterstitialAds()
-	{
-		// Initialize an InterstitialAd.
-		interstitial = new InterstitialAd(instiantialID);
-
-		//***Test***
-	//		AdRequest request = new AdRequest.Builder()
-	//		.AddTestDevice(AdRequest.TestDeviceSimulator)       // Simulator.
-	//		.AddTestDevice("2077ef9a63d2b398840261c8221a0c9b")  // My test device.
-	//		.Build();  
-
-		//***Production***
-		AdRequest request = new AdRequest.Builder().Build();
-
-		// Load the interstitial with the request.
-		interstitial.LoadAd(request);
-	}
-
-
+	// AdMob was removed (the 2017 SDK is no longer served by Google). Kept as a no-op so callers still work.
 	public void showInterstitialAd()
 	{
-		//Show Ad
-		if (interstitial.IsLoaded ()) {
-			interstitial.Show ();
-		} 
-		else {
-			RequestInterstitialAds ();
-		}
 	}
 }

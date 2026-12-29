@@ -1,10 +1,10 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine.UI;
 
-public class Game : MonoBehaviour {
+public partial class Game : MonoBehaviour {   // piece movement lives in GamePiece.cs
 
 	public Transform tile;
 	public Vector2 mapSize;
@@ -37,8 +37,7 @@ public class Game : MonoBehaviour {
 	float fallTimeDelay ;
 
 	private bool gameOver = false,controlEnabled=false;
-	private Vector2 activeCell1,activeCell2,activeCell3;       // Stores indices of currently active (user controlled) cells
-	private int configration=1,waveCubes,nextCellData1,nextCellData2,nextCellData3,nextWaveCubes;    // configration Stores Rotation configration of a wave 
+	private int nextCellData1,nextCellData2,nextCellData3,nextWaveCubes;    // configration Stores Rotation configration of a wave 
 	private float copy_FallTimeOffset;       // A variable storing fallTimeDelay data .it is never modified and is used to keep fallTimeDelay secure
 	private Animator scoreTxtAnimator;
 
@@ -61,22 +60,42 @@ public class Game : MonoBehaviour {
 		baseScore = ((9 - (int)(fallTimeDelay * 10)) * baseScore) + ((4 - colours) * baseScore / 2);
 		scoreMultiplier = colours - 1;
 		scoreText.text = "0";
+
+		// Swipe controls replace the on-screen buttons; CameraFit keeps the board on narrow screens.
+		if (GetComponent<SwipeControls> () == null) gameObject.AddComponent<SwipeControls> ();
+		Camera gameCam = Camera.main != null ? Camera.main : FindFirstObjectByType<Camera> ();
+		if (gameCam != null && gameCam.GetComponent<CameraFit> () == null) {
+			CameraFit fit = gameCam.gameObject.AddComponent<CameraFit> ();
+			fit.boardSize = mapSize;
+		}
+
 		GenerateMap ();
 	}
 
 	void LateUpdate(){            // Update cell GameObject realtime 
-		if (!gameOver) {
-			int cl = 0;           // control variable to keep track of cells      
-			float lerp = Mathf.PingPong(Time.time, duration) / duration;
-			for (int y = 0; y < mapSize.y; y++) {
-				for (int x = 0; x < mapSize.x; x++) {
-					cellDataDisplay [cl] = cellData [y, x];   // Assign orignal/modified cell data to display cell daya for display in inspector
-					CellDataDisplayer(cell[cl],cellDataDisplay[cl]);
-					rend[cl].material.color = Color.Lerp(colorStart, colorEnd, lerp);
-					cl++;
-				}
+		if (!gameOver) SyncCellDisplay ();
+	}
+
+	void SyncCellDisplay () {
+		int cl = 0;           // control variable to keep track of cells      
+		float lerp = Mathf.PingPong(Time.time, duration) / duration;
+		for (int y = 0; y < mapSize.y; y++) {
+			for (int x = 0; x < mapSize.x; x++) {
+				cellDataDisplay [cl] = cellData [y, x];   // Assign orignal/modified cell data to display cell daya for display in inspector
+				CellDataDisplayer(cell[cl],cellDataDisplay[cl]);
+				rend[cl].material.color = Color.Lerp(colorStart, colorEnd, lerp);
+				cl++;
 			}
 		}
+	}
+
+	// The bright edge colour of a cube colour index (1..7), read from the tile prefab's cube "Cover" material.
+	Color CubeColour (int data) {
+		if (data < 1 || cell.Count == 0) return SquareOutline.GlowColour;
+		Transform cube = cell [0].transform.GetChild (data - 1);
+		Transform cover = cube.Find ("Cover");
+		Renderer r = (cover != null ? cover : cube).GetComponentInChildren<Renderer> (true);
+		return r != null && r.sharedMaterial != null && r.sharedMaterial.HasProperty ("_Color") ? r.sharedMaterial.color : SquareOutline.GlowColour;
 	}
 
 	public void CellDataDisplayer(GameObject cell,int data){
@@ -165,68 +184,10 @@ public class Game : MonoBehaviour {
 		}
 	}
 
-	void StartWave(bool firstWave=false){
-		controlEnabled = false;
-		if (firstWave) {
-			waveCubes = Random.Range (2, 4);   // waveCubes assigned from 2 or 3 randomly
-		} 
-		else {
-			waveCubes = nextWaveCubes;
-		}
-
-		switch(waveCubes){
-		case 2:                      // Two cubes in new wave 
-			activeCell1 = new Vector2 (mapSize.y - 1, 3);
-			activeCell2 = new Vector2 (mapSize.y - 1, activeCell1.y + 1);
-			int i1 = (int)activeCell1.x, j1 = (int)activeCell1.y, i2 = (int)activeCell2.x, j2 = (int)activeCell2.y;
-			if (firstWave) {
-				cellData [i1, j1] = Random.Range (1, colours + 1);   // Generate Random from 1 to colours      (1)
-				do {
-					cellData [i2, j2] = Random.Range (1, colours + 1);   // Generate Random from 1 to colours   (diffetent from above generation)    (2)
-				} while(cellData [i2, j2] == cellData [i1, j1]);
-				SetNewWave ();
-			} else {
-				cellData [i1, j1] = nextCellData1;   
-				cellData [i2, j2] = nextCellData2;
-				SetNewWave ();
-			}  
-			break;
-
-		case 3:         //Three Cubes in new wave
-			activeCell1 = new Vector2 (mapSize.y - 1, 3);
-			activeCell2 = new Vector2 (mapSize.y - 1, activeCell1.y + 1);
-			activeCell3 = new Vector2 (mapSize.y - 1, activeCell1.y - 1);
-			i1 = (int)activeCell1.x;
-			j1 = (int)activeCell1.y;
-			i2 = (int)activeCell2.x; 
-			j2 = (int)activeCell2.y;
-			int i3=(int)activeCell3.x,j3=(int)activeCell3.y ;
-			if (firstWave) {
-				cellData[i1,j1]=Random.Range (1, colours+1);   // Generate Random from 1 to colours      (1)
-				do{
-					cellData[i2,j2]=Random.Range (1, colours+1);   // Generate Random from 1 to colours   (diffetent from above generation)    (2)
-				} while(cellData[i2,j2]==cellData[i1,j1]);
-				do{
-					cellData[i3,j3]=Random.Range (1, colours+1);   // Generate Random from 1 to colours   (diffetent from above generation)    (3)
-				} while(cellData[i3,j3]==cellData[i1,j1]);
-				SetNewWave();
-			} 
-			else {
-				cellData [i1, j1] = nextCellData1;   
-				cellData [i2, j2] = nextCellData2;
-				cellData [i3, j3] = nextCellData3;
-				SetNewWave();
-			}  
-			break;
-		}
-		configration=1;
-		Invoke("FallDown",fallTimeDelay);
-	}
-
 	void SetNewWave(){
-		int currentCell1Data = cellData [(int)activeCell1.x, (int)activeCell1.y];
+		int currentCell1Data = pieceColours [0];
 		nextTile3.gameObject.SetActive (true);
-		nextWaveCubes=Random.Range(2,4);
+		nextWaveCubes=2;   // pieces are always pairs (3-cube pieces were hard to follow once they tumble)
 		switch (nextWaveCubes) {
 		case 2:
 			nextCellData1 = Random.Range (1, colours + 1);
@@ -253,221 +214,21 @@ public class Game : MonoBehaviour {
 	}
 
 
-	void FallDown(){
-		switch (waveCubes) {
-		case 2:         // For 2 Cubes in a wave
-			int i1 = (int)activeCell1.x, j1 = (int)activeCell1.y, i2 = (int)activeCell2.x, j2 = (int)activeCell2.y;
-			switch (configration) {
-			case 1:
-				if ((i1 > 0) && (cellData [i1 - 1, j1] == 0) && (cellData [i2 - 1, j2] == 0)) {     
-					cellData [i1 - 1, j1] = cellData [i1, j1];
-					cellData [i2 - 1, j2] = cellData [i2, j2];
-					cellData [i1, j1] = 0;
-					cellData [i2, j2] = 0;
-					activeCell1.x = i1 - 1;
-					activeCell2.x = i2 - 1;
-					controlEnabled = true;
-					Invoke ("FallDown", fallTimeDelay);
-				} else {
-					controlEnabled = false;
-					if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-						aud.clip = stompAudio;
-						aud.pitch = 0.5f;
-						aud.Play ();
-						aud.pitch = 1;
-					}
-					Check (activeCell1, true);
-				}
-				break;
-			case 2:
-				if ((i2 > 0) && (cellData [i2 - 1, j2] == 0)) {
-					cellData [i2 - 1, j2] = cellData [i2, j2];
-					cellData [i1 - 1, j1] = cellData [i1, j1];
-					cellData [i1, j1] = 0;
-					activeCell1.x = i1 - 1;
-					activeCell2.x = i2 - 1;
-					controlEnabled = true;
-					Invoke ("FallDown", fallTimeDelay);
-				} else {
-					controlEnabled = false;
-					if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-						aud.clip = stompAudio;
-						aud.pitch = 0.5f;
-						aud.Play ();
-						aud.pitch = 1;
-					}
-					Check (activeCell1, true);
-				}
-				break;
-			case 3:
-				if ((i1 > 0) && (cellData [i1 - 1, j1] == 0) && (cellData [i2 - 1, j2] == 0)) {     
-					cellData [i1 - 1, j1] = cellData [i1, j1];
-					cellData [i2 - 1, j2] = cellData [i2, j2];
-					cellData [i1, j1] = 0;
-					cellData [i2, j2] = 0;
-					activeCell1.x = i1 - 1;
-					activeCell2.x = i2 - 1;
-					controlEnabled = true;
-					Invoke ("FallDown", fallTimeDelay);
-				} else {
-					controlEnabled = false;
-					if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-						aud.clip = stompAudio;
-						aud.pitch = 0.5f;
-						aud.Play ();
-						aud.pitch = 1;
-					}
-					Check (activeCell1, true);
-				}
-				break;
-			case 4:
-				if ((i1 > 0) && (cellData [i1 - 1, j1] == 0)) {     
-					cellData [i1 - 1, j1] = cellData [i1, j1];
-					cellData [i2 - 1, j2] = cellData [i2, j2];
-					cellData [i2, j2] = 0;
-					activeCell1.x = i1 - 1;
-					activeCell2.x = i2 - 1;
-					controlEnabled = true;
-					Invoke ("FallDown", fallTimeDelay);
-				} else {
-					controlEnabled = false;
-					if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-						aud.clip = stompAudio;
-						aud.pitch = 0.5f;
-						aud.Play ();
-						aud.pitch = 1;
-					}
-					Check (activeCell1, true);
-				}
-				break;
-			default:
-				break;
-			}
-			break;
-
-		case 3:               // For 3 Cubes in a wave
-			i1 = (int)activeCell1.x;
-			j1 = (int)activeCell1.y; 
-			i2 = (int)activeCell2.x; 
-			j2 = (int)activeCell2.y;
-			int i3=(int)activeCell3.x,j3=(int)activeCell3.y ;
-			switch (configration) {
-			case 1:
-				if ((i1 > 0) && (cellData [i1 - 1, j1] == 0) && (cellData [i2 - 1, j2] == 0) && (cellData [i3 - 1, j3] == 0)) {     
-					cellData [i1 - 1, j1] = cellData [i1, j1];
-					cellData [i2 - 1, j2] = cellData [i2, j2];
-					cellData [i3 - 1, j3] = cellData [i3, j3];
-					cellData [i1, j1] = 0;
-					cellData [i2, j2] = 0;
-					cellData [i3, j3] = 0;
-					activeCell1.x = i1 - 1;
-					activeCell2.x = i2 - 1;
-					activeCell3.x = i3 - 1;
-					controlEnabled = true;
-					Invoke ("FallDown", fallTimeDelay);
-				} else {
-					controlEnabled = false;
-					if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-						aud.clip = stompAudio;
-						aud.pitch = 0.5f;
-						aud.Play ();
-						aud.pitch = 1;
-					}
-					Check (activeCell1, true);
-				}
-				break;
-			case 2:
-				if ((i2 > 0) && (cellData [i2 - 1, j2] == 0)) {
-					cellData [i2 - 1, j2] = cellData [i2, j2];
-					cellData [i1 - 1, j1] = cellData [i1, j1];
-					cellData [i3 - 1, j3] = cellData [i3, j3];
-					cellData [i3, j3] = 0;
-					activeCell1.x = i1 - 1;
-					activeCell2.x = i2 - 1;
-					activeCell3.x = i3 - 1;
-					controlEnabled = true;
-					Invoke ("FallDown", fallTimeDelay);
-				} else {
-					controlEnabled = false;
-					if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-						aud.clip = stompAudio;
-						aud.pitch = 0.5f;
-						aud.Play ();
-						aud.pitch = 1;
-					}
-					Check (activeCell1, true);
-				}
-				break;
-			case 3:
-				if ((i1 > 0) && (cellData [i1 - 1, j1] == 0) && (cellData [i2 - 1, j2] == 0) && (cellData [i3 - 1, j3] == 0)) {     
-					cellData [i1 - 1, j1] = cellData [i1, j1];
-					cellData [i2 - 1, j2] = cellData [i2, j2];
-					cellData [i3 - 1, j3] = cellData [i3, j3];
-					cellData [i1, j1] = 0;
-					cellData [i2, j2] = 0;
-					cellData [i3, j3] = 0;
-					activeCell1.x = i1 - 1;
-					activeCell2.x = i2 - 1;
-					activeCell3.x = i3 - 1;
-					controlEnabled=true;
-					Invoke ("FallDown", fallTimeDelay);
-				} else {
-					controlEnabled = false;
-					if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-						aud.clip = stompAudio;
-						aud.pitch = 0.5f;
-						aud.Play ();
-						aud.pitch = 1;
-					}
-					Check (activeCell1, true);
-				}
-				break;
-			case 4:
-				if ((i3 > 0) && (cellData [i3 - 1, j3] == 0)) {     
-					cellData [i3 - 1, j3] = cellData [i3, j3];
-					cellData [i1 - 1, j1] = cellData [i1, j1];
-					cellData [i2 - 1, j2] = cellData [i2, j2];
-					cellData [i2, j2] = 0;
-					activeCell1.x = i1 - 1;
-					activeCell2.x = i2 - 1;
-					activeCell3.x = i3 - 1;
-					controlEnabled=true;
-					Invoke ("FallDown", fallTimeDelay);
-				} else {
-					controlEnabled = false;
-					if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-						aud.clip = stompAudio;
-						aud.pitch = 0.5f;
-						aud.Play ();
-						aud.pitch = 1;
-					}
-					Check (activeCell1, true);
-				}
-				break;
-			default:
-				break;
-			}
-			break;
-		}
-	}
-
-
 	void Check(Vector2 checkingCell,bool primaryCheck=false){
 		if ((primaryCheck) && (checkingCell.x == mapSize.y - 1) && (!gameOver)) {    // if game over
 			gameOver = true;
 			if (PlayerPrefs.GetInt ("VibrationEnabled") == 1) {
 				Handheld.Vibrate ();
 			}
-			if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-				aud.pitch = 1.7f;
-				aud.clip = gameOverAudio;
-				aud.Play ();
-			}
+			GameAudio.GameEnd ();
 			nextTile1.SetActive(false);
 			nextTile2.SetActive (false);
 			levelControllerScript.GameOver (score);
 		} 
-		else {            // if not game over
+		else if (primaryCheck) {   // a piece just landed: settle loose cubes, then look for clusters
+			StartCoroutine (DestroyerUpdate (checkingCell));
+		}
+		else {            // flood fill: adjSameDataCells = cubes connected to checkingCell with its colour
 			adjSameDataCells.Clear ();
 			adjSameDataCells.Add (checkingCell);
 			int[,] tempCellData = new int[20, 20];      // A copy of cell data array
@@ -502,20 +263,7 @@ public class Game : MonoBehaviour {
 			}
 			adjSameDataCells = adjSameDataCells.Distinct ().ToList ();   // make elements in the list distinct 
 
-			if (adjSameDataCells.Count >= adjCellThreshold) {           // Destroy only if no of adj faces <= adjCellThreshold ( default to 4)
-				if (primaryCheck) {
-					destroy = true;
-					StartCoroutine (DestroyerUpdate ());   
-				} 
-				else {
-					destroy = true;
-				}
-			} else {
-				if (primaryCheck) {
-					destroy = false;
-					StartCoroutine (DestroyerUpdate ());
-				}
-			}
+			destroy = adjSameDataCells.Count >= adjCellThreshold;     // a cluster of 4+ same-coloured cubes
 		}
 	} 
 
@@ -523,57 +271,140 @@ public class Game : MonoBehaviour {
 	bool destroy ;
 	[HideInInspector]
 	public List<GameObject> createdExplosions;
-	IEnumerator DestroyerUpdate(){   
-		function_start:
-		if (destroy) {
-			if (PlayerPrefs.GetInt ("VibrationEnabled") == 1) {
-				Handheld.Vibrate ();
-			}
-			for (int ind = 0; ind < adjSameDataCells.Count; ind++) {
-				GameObject newExplosion = Instantiate (explosions [cellData [(int)adjSameDataCells [ind].x, (int)adjSameDataCells [ind].y]-1], cell [((int)adjSameDataCells [ind].x) * 7 + (int)adjSameDataCells [ind].y].transform.position, Quaternion.identity) as GameObject;
-				createdExplosions.Add (newExplosion);
-				cellData [(int)adjSameDataCells [ind].x, (int)adjSameDataCells [ind].y] = 0;
-				yield return new WaitForSeconds(0.065f);
-			}
-			if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-				aud.clip = cubeDestroyAudio;
-				aud.Play ();
-			}
-			for (int ex = 0; ex < createdExplosions.Count; ex++) {
-				Destroy (createdExplosions [ex]);
-			}
-			createdExplosions.Clear ();
-			int addScore = baseScore + ((adjSameDataCells.Count () - 4) * scoreMultiplier * baseScore);  // Bonus granted = ((count-4)*multiplier) *
-			score = score + addScore;
-			scoreTxtAnimator.SetTrigger ("Inc");
-			GameObject popUpCanv = Instantiate (popUpTxtCanvas, transform.position, Quaternion.identity) as GameObject;
-			PopUpTxtScript popUpScript = popUpCanv.GetComponent<PopUpTxtScript> ();
-			popUpScript.addScore = addScore;
-			scoreText.text = score.ToString ();
+
+	// After a piece lands: let any unsupported cube (e.g. a partner left hanging) fall first, then look for
+	// clusters; clear one, settle again, repeat (chains). Finally spawn the next piece.
+	IEnumerator DestroyerUpdate (Vector2 landedCell) {
+		while (true) {
+			yield return StartCoroutine (Settle ());
+			if (!FindCluster (landedCell)) break;
+			yield return StartCoroutine (ClearCluster ());
 		}
 		destroy = false;
+		StartWave ();
+	}
 
-		for (int m = 0; m < mapSize.y; m++) {                              
+	// Drops every floating cube as far as it goes, one row per step.
+	IEnumerator Settle () {
+		for (int m = 0; m < mapSize.y; m++) {
 			for (int n = 0; n < mapSize.x; n++) {
-				if (cellData [m,n] != 0) {
-					int i = m, j = n; 
-					while ((i > 0) && (cellData [i-1,j] == 0)) {
-						cellData [i-1,j] = cellData [i,j];
-						cellData [i, j] = 0;
-						i = i - 1; 
-						yield return new WaitForSeconds(0.05f);
-					}
-					Vector2 movedIndex = new Vector2 (i, j);
-					Check (movedIndex,false);
-					if (destroy) {
-						goto function_start;
-					}
+				if (cellData [m,n] == 0) continue;
+				int i = m;
+				while ((i > 0) && (cellData [i-1,n] == 0)) {
+					cellData [i-1,n] = cellData [i,n];
+					cellData [i,n] = 0;
+					i--;
+					yield return new WaitForSeconds (SettleStepTime);
 				}
 			}
 		}
-		StartWave ();  
 	}
 
+	// Fills adjSameDataCells with a clearable cluster, checking the landing cell first. False if none.
+	bool FindCluster (Vector2 first) {
+		if (cellData [(int)first.x, (int)first.y] != 0) {
+			destroy = false;
+			Check (first, false);
+			if (destroy) return true;
+		}
+		for (int m = 0; m < mapSize.y; m++)
+			for (int n = 0; n < mapSize.x; n++) {
+				if (cellData [m,n] == 0) continue;
+				destroy = false;
+				Check (new Vector2 (m, n), false);
+				if (destroy) return true;
+			}
+		return false;
+	}
+
+	IEnumerator ClearCluster () {
+		SyncCellDisplay ();   // make sure just-landed cubes are drawn before measuring/colouring anything
+
+		// 2x2 squares inside the cluster get a glowing outline straight away (and count towards the future powerup meter)
+		List<Vector2Int> squares = FindSquares (adjSameDataCells);
+		List<SquareOutline> outlines = new List<SquareOutline> ();
+		foreach (Vector2Int sq in squares) outlines.Add (SquareOutline.Create (SquareBounds (sq), CubeColour (cellData [sq.x, sq.y])));
+		powerupPoints += squares.Count;
+
+		yield return new WaitForSeconds (ClearStartDelay);
+		if (PlayerPrefs.GetInt ("VibrationEnabled") == 1) {
+			Handheld.Vibrate ();
+		}
+		for (int ind = 0; ind < adjSameDataCells.Count; ind++) {
+			if (ind > 0) yield return new WaitForSeconds (CubeDestroyInterval);
+			int r = (int)adjSameDataCells [ind].x, c = (int)adjSameDataCells [ind].y;
+			GameObject newExplosion = Instantiate (explosions [cellData [r, c] - 1], cell [r * (int)mapSize.x + c].transform.position, Quaternion.identity) as GameObject;
+			Destroy (newExplosion, 1.5f);
+			if (ind == 0 && squares.Count > 0) GameAudio.Destroy2x2 ();
+			GameAudio.CubeDestroyed ();              // one per cube
+			cellData [r, c] = 0;
+		}
+		int addScore = baseScore + ((adjSameDataCells.Count () - 4) * scoreMultiplier * baseScore);  // Bonus granted = ((count-4)*multiplier) *
+		score = score + addScore;
+		scoreTxtAnimator.SetTrigger ("Inc");
+		GameObject popUpCanv = Instantiate (popUpTxtCanvas, transform.position, Quaternion.identity) as GameObject;
+		PopUpTxtScript popUpScript = popUpCanv.GetComponent<PopUpTxtScript> ();
+		popUpScript.addScore = addScore;
+		scoreText.text = score.ToString ();
+
+		foreach (SquareOutline o in outlines) if (o != null) o.FadeOut (ClearEndDelay);
+		yield return new WaitForSeconds (ClearEndDelay);
+		destroy = false;
+	}
+
+
+	// ---------------------------------------------------------------- clear timing & 2x2 squares
+
+	const float ClearStartDelay = 0.25f;      // landing -> first cube destroyed
+	const float CubeDestroyInterval = 0.0625f; // between each cube's destroy
+	const float SettleStepTime = 0.05f;       // a loose cube falling one row
+	const float ClearEndDelay = 0.25f;        // last destroy -> blocks above fall (2x2 outline fades out here)
+
+	[HideInInspector]
+	public int powerupPoints = 0;             // +1 per 2x2 square cleared; for the future powerup meter
+
+	// Non-overlapping 2x2 squares inside a cluster, as their lowest (row, col) corner.
+	static List<Vector2Int> FindSquares (List<Vector2> cluster) {
+		HashSet<Vector2Int> cells = new HashSet<Vector2Int> ();
+		foreach (Vector2 c in cluster) cells.Add (new Vector2Int ((int)c.x, (int)c.y));
+		HashSet<Vector2Int> used = new HashSet<Vector2Int> ();
+		List<Vector2Int> squares = new List<Vector2Int> ();
+		List<Vector2Int> sorted = cells.OrderBy (c => c.x).ThenBy (c => c.y).ToList ();
+		foreach (Vector2Int c in sorted) {
+			Vector2Int[] quad = { c, c + new Vector2Int (1, 0), c + new Vector2Int (0, 1), c + new Vector2Int (1, 1) };
+			if (quad.All (q => cells.Contains (q) && !used.Contains (q))) {
+				foreach (Vector2Int q in quad) used.Add (q);
+				squares.Add (c);
+			}
+		}
+		return squares;
+	}
+
+	// World-space bounds of the four cubes in a square, from their meshes (works whether or not
+	// the cube objects have been switched on yet this frame).
+	Bounds SquareBounds (Vector2Int corner) {
+		bool any = false;
+		Bounds b = new Bounds ();
+		for (int dr = 0; dr <= 1; dr++)
+			for (int dc = 0; dc <= 1; dc++) {
+				int r = corner.x + dr, c = corner.y + dc;
+				Transform t = cell [r * (int)mapSize.x + c].transform;
+				int data = cellData [r, c];
+				if (data >= 1 && data <= t.childCount)
+					foreach (MeshFilter mf in t.GetChild (data - 1).GetComponentsInChildren<MeshFilter> (true)) {
+						if (mf.sharedMesh == null) continue;
+						Bounds mb = mf.sharedMesh.bounds;
+						for (int k = 0; k < 8; k++) {
+							Vector3 local = mb.center + Vector3.Scale (mb.extents, new Vector3 ((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1));
+							Vector3 w = mf.transform.TransformPoint (local);
+							if (!any) { b = new Bounds (w, Vector3.zero); any = true; } else b.Encapsulate (w);
+						}
+					}
+				Bounds tileBox = new Bounds (t.position + Vector3.up * 0.5f, new Vector3 (0.9f, 1f, 0.9f));   // fallback
+				if (!any) { b = tileBox; any = true; }
+			}
+		return b;
+	}
 
 	public void GenerateMap(){
 		int cellCount = 0;
@@ -590,6 +421,11 @@ public class Game : MonoBehaviour {
 				newTile.transform.parent = mapHolder; 
 				cell.Add (newTile);
 				Renderer tempRend = cell[cellCount].gameObject.GetComponent<Renderer>();
+			// The tile material is a perfect mirror (metallic 1, smoothness 1). Under Unity 6 there's no
+			// baked reflection for it to show, so it rendered pure black; make it a plain lit surface.
+			tempRend.material.mainTexture = GridTexture ();
+			tempRend.material.SetFloat ("_Metallic", 0f);
+			tempRend.material.SetFloat ("_Glossiness", 0f);
 				rend.Add (tempRend);
 				cellCount++;
 				cellDataDisplay.Add (0);
@@ -599,348 +435,26 @@ public class Game : MonoBehaviour {
 		StartWave (true);
 	}
 
-	public void HorizontalMoveBtn(int dir){            // left:-1 ;; right:+1
-		if (controlEnabled) {
-			switch (waveCubes) {
-			case 2:       // For 2 Cubes in a wave
-				int i1 = (int)activeCell1.x, j1 = (int)activeCell1.y, i2 = (int)activeCell2.x, j2 = (int)activeCell2.y;
-				switch (configration) {
-				case 1:   
-					if (dir == 1) {           // request right movement
-						if ((activeCell2.y + 1 <= mapSize.x - 1) && (cellData [i2, j2 + 1] == 0)) {
-							cellData [i2, j2 + 1] = cellData [i2, j2];
-							cellData [i1, j1 + 1] = cellData [i1, j1];
-							cellData [i1, j1] = 0;
-							activeCell1.y = activeCell1.y + 1;
-							activeCell2.y = activeCell2.y + 1;
-						}
-					} else {                                 // request left movement
-						if ((activeCell1.y - 1 >= 0) && (cellData [i1, j1 - 1] == 0)) {
-							cellData [i1, j1 - 1] = cellData [i1, j1];
-							cellData [i2, j2 - 1] = cellData [i2, j2];
-							cellData [i2, j2] = 0;
-							activeCell1.y = activeCell1.y - 1;
-							activeCell2.y = activeCell2.y - 1;
-						}
-					}
-					break;
-				case 2:
-					if (dir == 1) {           // request right movement
-						if ((activeCell2.y + 1 <= mapSize.x - 1) && (cellData [i2, j2 + 1] == 0) && (cellData [i1, j1 + 1] == 0)) {
-							cellData [i2, j2 + 1] = cellData [i2, j2];
-							cellData [i1, j1 + 1] = cellData [i1, j1];
-							cellData [i1, j1] = 0;
-							cellData [i2, j2] = 0;
-							activeCell1.y = activeCell1.y + 1;
-							activeCell2.y = activeCell2.y + 1;
-						}
-					} else {                                 // request left movement
-						if ((activeCell1.y - 1 >= 0) && (cellData [i1, j1 - 1] == 0) && (cellData [i2, j2 - 1] == 0)) {
-							cellData [i1, j1 - 1] = cellData [i1, j1];
-							cellData [i2, j2 - 1] = cellData [i2, j2];
-							cellData [i2, j2] = 0;
-							cellData [i1, j1] = 0;
-							activeCell1.y = activeCell1.y - 1;
-							activeCell2.y = activeCell2.y - 1;
-						}
-					}
-					break;
-				case 3:
-					if (dir == 1) {           // request right movement
-						if ((activeCell1.y + 1 <= mapSize.x - 1) && (cellData [i1, j1 + 1] == 0)) {
-							cellData [i1, j1 + 1] = cellData [i1, j1];
-							cellData [i2, j2 + 1] = cellData [i2, j2];
-							cellData [i2, j2] = 0;
-							activeCell1.y = activeCell1.y + 1;
-							activeCell2.y = activeCell2.y + 1;
-						}
-					} else {                                 // request left movement
-						if ((activeCell2.y - 1 >= 0) && (cellData [i2, j2 - 1] == 0)) {
-							cellData [i2, j2 - 1] = cellData [i2, j2];
-							cellData [i1, j1 - 1] = cellData [i1, j1];
-							cellData [i1, j1] = 0;
-							activeCell1.y = activeCell1.y - 1;
-							activeCell2.y = activeCell2.y - 1;
-						}
-					}
-					break;
-				case 4:
-					if (dir == 1) {           // request right movement
-						if ((activeCell2.y + 1 <= mapSize.x - 1) && (cellData [i2, j2 + 1] == 0) && (cellData [i1, j1 + 1] == 0)) {
-							cellData [i2, j2 + 1] = cellData [i2, j2];
-							cellData [i1, j1 + 1] = cellData [i1, j1];
-							cellData [i1, j1] = 0;
-							cellData [i2, j2] = 0;
-							activeCell1.y = activeCell1.y + 1;
-							activeCell2.y = activeCell2.y + 1;
-						}
-					} else {                                 // request left movement
-						if ((activeCell1.y - 1 >= 0) && (cellData [i1, j1 - 1] == 0) && (cellData [i2, j2 - 1] == 0)) {
-							cellData [i1, j1 - 1] = cellData [i1, j1];
-							cellData [i2, j2 - 1] = cellData [i2, j2];
-							cellData [i2, j2] = 0;
-							cellData [i1, j1] = 0;
-							activeCell1.y = activeCell1.y - 1;
-							activeCell2.y = activeCell2.y - 1;
-						}
-					}
-					break;
-				}
-				break;
-
-			case 3:       // For 3 Cubes in a wave
-				i1 = (int)activeCell1.x; j1 = (int)activeCell1.y; i2 = (int)activeCell2.x; j2 = (int)activeCell2.y;
-				int i3=(int)activeCell3.x,j3=(int)activeCell3.y ;
-				switch (configration) {
-				case 1:
-					if (dir == 1) {           // request right movement
-						if ((activeCell2.y + 1 <= mapSize.x - 1) && (cellData [i2, j2 + 1] == 0)) {
-							cellData [i2, j2 + 1] = cellData [i2, j2];
-							cellData [i1, j1 + 1] = cellData [i1, j1];
-							cellData [i3, j3 + 1] = cellData [i3, j3];
-							cellData [i3, j3] = 0;
-							activeCell1.y = activeCell1.y + 1;
-							activeCell2.y = activeCell2.y + 1;
-							activeCell3.y = activeCell3.y + 1;
-						}
-					} else {                                 // request left movement
-						if ((activeCell3.y - 1 >= 0) && (cellData [i3, j3 - 1] == 0)) {
-							cellData [i3, j3 - 1] = cellData [i3, j3];
-							cellData [i1, j1 - 1] = cellData [i1, j1];
-							cellData [i2, j2 - 1] = cellData [i2, j2];
-							cellData [i2, j2] = 0;
-							activeCell1.y = activeCell1.y - 1;
-							activeCell2.y = activeCell2.y - 1;
-							activeCell3.y = activeCell3.y - 1;
-						}
-					}
-					break;
-				case 2:
-					if (dir == 1) {           // request right movement
-						if ((activeCell2.y + 1 <= mapSize.x - 1) && (cellData [i2, j2 + 1] == 0) && (cellData [i1, j1 + 1] == 0) && (cellData [i3, j3 + 1] == 0)) {
-							cellData [i2, j2 + 1] = cellData [i2, j2];
-							cellData [i1, j1 + 1] = cellData [i1, j1];
-							cellData [i3, j3 + 1] = cellData [i3, j3];
-							cellData [i1, j1] = 0;
-							cellData [i2, j2] = 0;
-							cellData [i3, j3] = 0;
-							activeCell1.y = activeCell1.y + 1;
-							activeCell2.y = activeCell2.y + 1;
-							activeCell3.y = activeCell3.y + 1;
-						}
-					} else {                                 // request left movement
-						if ((activeCell1.y - 1 >= 0) && (cellData [i1, j1 - 1] == 0) && (cellData [i2, j2 - 1] == 0) && (cellData [i3, j3 - 1] == 0)) {
-							cellData [i1, j1 - 1] = cellData [i1, j1];
-							cellData [i2, j2 - 1] = cellData [i2, j2];
-							cellData [i3, j3 - 1] = cellData [i3, j3];
-							cellData [i2, j2] = 0;
-							cellData [i1, j1] = 0;
-							cellData [i3, j3] = 0;
-							activeCell1.y = activeCell1.y - 1;
-							activeCell2.y = activeCell2.y - 1;
-							activeCell3.y = activeCell3.y - 1;
-						}
-					}
-					break;
-				case 3:
-					if (dir == 1) {           // request right movement
-						if ((activeCell3.y + 1 <= mapSize.x - 1) && (cellData [i3, j3 + 1] == 0)) {
-							cellData [i3, j3 + 1] = cellData [i3, j3];
-							cellData [i1, j1 + 1] = cellData [i1, j1];
-							cellData [i2, j2 + 1] = cellData [i2, j2];
-							cellData [i2, j2] = 0;
-							activeCell1.y = activeCell1.y + 1;
-							activeCell2.y = activeCell2.y + 1;
-							activeCell3.y = activeCell3.y + 1;
-						}
-					} else {                                 // request left movement
-						if ((activeCell2.y - 1 >= 0) && (cellData [i2, j2 - 1] == 0)) {
-							cellData [i2, j2 - 1] = cellData [i2, j2];
-							cellData [i1, j1 - 1] = cellData [i1, j1];
-							cellData [i3, j3 - 1] = cellData [i3, j3];
-							cellData [i3, j3] = 0;
-							activeCell1.y = activeCell1.y - 1;
-							activeCell2.y = activeCell2.y - 1;
-							activeCell3.y = activeCell3.y - 1;
-						}
-					}
-					break;
-				case 4:
-					if (dir == 1) {           // request right movement
-						if ((activeCell2.y + 1 <= mapSize.x - 1) && (cellData [i2, j2 + 1] == 0) && (cellData [i1, j1 + 1] == 0) && (cellData [i3, j3 + 1] == 0)) {
-							cellData [i2, j2 + 1] = cellData [i2, j2];
-							cellData [i1, j1 + 1] = cellData [i1, j1];
-							cellData [i3, j3 + 1] = cellData [i3, j3];
-							cellData [i1, j1] = 0;
-							cellData [i2, j2] = 0;
-							cellData [i3, j3] = 0;
-							activeCell1.y = activeCell1.y + 1;
-							activeCell2.y = activeCell2.y + 1;
-							activeCell3.y = activeCell3.y + 1;
-						}
-					} else {                                 // request left movement
-						if ((activeCell1.y - 1 >= 0) && (cellData [i1, j1 - 1] == 0) && (cellData [i2, j2 - 1] == 0) && (cellData [i3, j3 - 1] == 0)) {
-							cellData [i1, j1 - 1] = cellData [i1, j1];
-							cellData [i2, j2 - 1] = cellData [i2, j2];
-							cellData [i3, j3 - 1] = cellData [i3, j3];
-							cellData [i2, j2] = 0;
-							cellData [i1, j1] = 0;
-							cellData [i3, j3] = 0;
-							activeCell1.y = activeCell1.y - 1;
-							activeCell2.y = activeCell2.y - 1;
-							activeCell3.y = activeCell3.y - 1;
-						}
-					}
-					break;
-				}
-				break;
+	// The original grid texture has ~1px lines on a 200px tile, which vanish once the cells are
+	// drawn small (tall phones / CameraFit). This draws the same black-with-outline tile with lines
+	// thick enough to survive mipmapping.
+	static Texture2D gridTex;
+	static Texture2D GridTexture(){
+		if (gridTex != null) return gridTex;
+		const int size = 128, border = 4;
+		gridTex = new Texture2D (size, size, TextureFormat.RGBA32, true);
+		Color32[] px = new Color32[size * size];
+		for (int y = 0; y < size; y++)
+			for (int x = 0; x < size; x++) {
+				bool edge = x < border || y < border || x >= size - border || y >= size - border;
+				px [y * size + x] = edge ? new Color32 (255, 255, 255, 255) : new Color32 (0, 0, 0, 0);
 			}
-		}
+		gridTex.SetPixels32 (px);
+		gridTex.wrapMode = TextureWrapMode.Clamp;
+		gridTex.filterMode = FilterMode.Trilinear;
+		gridTex.anisoLevel = 8;
+		gridTex.Apply (true, true);
+		return gridTex;
 	}
 
-	public void DownMoveFaster(){
-		if (controlEnabled) {
-			fallTimeDelay = copy_FallTimeOffset / 4;
-		}
-	}
-	public void DownMovementNormal(){
-		fallTimeDelay = copy_FallTimeOffset;
-	} 
-
-	public void Rotator(){      // Clockwise rotation with pivot set as active cell 1
-		if (controlEnabled) {
-			switch (waveCubes) {
-			case 2:        // For 2 Cubes in a wave
-				int i2 = (int)activeCell2.x, j2 = (int)activeCell2.y;
-				switch (configration) {
-				case 1:
-					if ((i2 - 1 >= 0) && (cellData [i2 - 1, j2 - 1] == 0)) {
-						if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-							levelControllerScript.aud.Play ();
-						}
-						cellData [i2 - 1, j2 - 1] = cellData [i2, j2];
-						cellData [i2, j2] = 0;
-						activeCell2.x = activeCell2.x - 1;
-						activeCell2.y = activeCell2.y - 1;
-						configration = 2;
-					}
-					break;
-				case 2:
-					if ((j2 - 1 >= 0) && (cellData [i2 + 1, j2 - 1] == 0)) {
-						if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-							levelControllerScript.aud.Play ();
-						}
-						cellData [i2 + 1, j2 - 1] = cellData [i2, j2];
-						cellData [i2, j2] = 0;
-						activeCell2.x = activeCell2.x + 1;
-						activeCell2.y = activeCell2.y - 1;
-						configration = 3;
-					}
-					break;
-				case 3:
-					if (cellData [i2 + 1, j2 + 1] == 0) {
-						if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-							levelControllerScript.aud.Play ();
-						}
-						cellData [i2 + 1, j2 + 1] = cellData [i2, j2];
-						cellData [i2, j2] = 0;
-						activeCell2.x = activeCell2.x + 1;
-						activeCell2.y = activeCell2.y + 1;
-						configration = 4;
-					}
-					break;
-				case 4:
-					if ((j2 + 1 <= mapSize.x - 1) && (cellData [i2 - 1, j2 + 1] == 0)) {
-						if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-							levelControllerScript.aud.Play ();
-						}
-						cellData [i2 - 1, j2 + 1] = cellData [i2, j2];
-						cellData [i2, j2] = 0;
-						activeCell2.x = activeCell2.x - 1;
-						activeCell2.y = activeCell2.y + 1;
-						configration = 1;
-					}
-					break;
-				default:
-					break;	
-				}
-				break;
-
-			case 3:       // For 3 Cubes in a wave
-				i2 = (int)activeCell2.x; j2 = (int)activeCell2.y;
-				int i3=(int)activeCell3.x,j3=(int)activeCell3.y ;
-				switch (configration) {
-				case 1:
-					if ((i2 - 1 >= 0) && (cellData [i2 - 1, j2 - 1] == 0)&&(i3+1<=mapSize.y-1)) {
-						if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-							levelControllerScript.aud.Play ();
-						}
-						cellData [i2 - 1, j2 - 1] = cellData [i2, j2];
-						cellData [i2, j2] = 0;
-						cellData [i3 + 1, j3 + 1] = cellData [i3, j3];
-						cellData [i3, j3] = 0;
-						activeCell2.x = activeCell2.x - 1;
-						activeCell2.y = activeCell2.y - 1;
-						activeCell3.x = activeCell3.x + 1;
-						activeCell3.y = activeCell3.y + 1;
-						configration = 2;
-					}
-					break;
-				case 2:
-					if ((j2 - 1 >= 0) && (cellData [i2 + 1, j2 - 1] == 0) && (j3+1<=mapSize.x-1) && (cellData[i3-1,j3+1]==0) ) {
-						if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-							levelControllerScript.aud.Play ();
-						}
-						cellData [i2 + 1, j2 - 1] = cellData [i2, j2];
-						cellData [i2, j2] = 0;
-						cellData [i3 - 1, j3 + 1] = cellData [i3, j3];
-						cellData [i3, j3] = 0;
-						activeCell2.x = activeCell2.x + 1;
-						activeCell2.y = activeCell2.y - 1;
-						activeCell3.x = activeCell3.x - 1;
-						activeCell3.y = activeCell3.y + 1;
-						configration = 3;
-					}
-					break;
-				case 3:
-					if ((i3 - 1 >= 0) && (cellData [i3 - 1, j3 - 1] == 0)&&(i2+1<=mapSize.y-1)) {
-						if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-							levelControllerScript.aud.Play ();
-						}
-						cellData [i2 + 1, j2 + 1] = cellData [i2, j2];
-						cellData [i2, j2] = 0;
-						cellData [i3 - 1, j3 - 1] = cellData [i3, j3];
-						cellData [i3, j3] = 0;
-						activeCell2.x = activeCell2.x + 1;
-						activeCell2.y = activeCell2.y + 1;
-						activeCell3.x = activeCell3.x - 1;
-						activeCell3.y = activeCell3.y - 1;
-						configration = 4;
-					}
-					break;
-				case 4:
-					if ((j2 + 1 <= mapSize.x - 1) && (cellData [i2 - 1, j2 + 1] == 0) && (j3 - 1 >= 0) && (cellData [i3 + 1, j3 - 1] == 0)) {
-						if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-							levelControllerScript.aud.Play ();
-						}
-						cellData [i2 - 1, j2 + 1] = cellData [i2, j2];
-						cellData [i2, j2] = 0;
-						cellData [i3 + 1, j3 - 1] = cellData [i3, j3];
-						cellData [i3, j3] = 0;
-						activeCell2.x = activeCell2.x - 1;
-						activeCell2.y = activeCell2.y + 1;
-						activeCell3.x = activeCell3.x + 1;
-						activeCell3.y = activeCell3.y - 1;
-						configration = 1;
-					}
-					break;
-				default:
-					break;	
-				}
-				break;
-			}
-		}
-	}
 }
-
-

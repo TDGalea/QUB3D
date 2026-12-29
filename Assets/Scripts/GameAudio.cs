@@ -1,0 +1,169 @@
+using UnityEngine;
+
+// One persistent audio player for the whole game (survives scene changes).
+//
+// Music: the menu and gameplay tracks always play together, locked to the same position;
+// switching between them is a crossfade, so the gameplay layers fade in on top of the menu mix.
+// Sound effects: a small pool of sources so overlapping sounds (e.g. per-cube destroys) don't cut each other off.
+public class GameAudio : MonoBehaviour
+{
+    public const float CrossfadeTime = 2.5f;   // seconds, menu <-> gameplay
+    public const float LandPitch = 0.9f;
+
+    // Per-sound volume trims, measured (peak momentary loudness) against Cube Move Down:
+    // Horis is +3.6 dB louder, Cube Destroy +5.1 dB, 2x2 Destroy +8.6 dB; these bring them level with it.
+    public const float MoveDownVolume = 1f;
+    public const float MoveHorizVolume = 0.65f;
+    public const float CubeDestroyVolume = 0.55f;
+    public const float Destroy2x2Volume = 0.4f;
+    public const float GameEndVolume = 1f;
+    const int SfxVoices = 10;
+
+    enum Track { None, Menu, Gameplay }
+
+    static GameAudio instance;
+    GameAudioBank bank;
+    AudioSource menuSrc, gameSrc;
+    AudioSource[] sfx;
+    int nextVoice;
+    Track current = Track.None;
+    float musicVolume = 1f;
+    bool volumeAdopted, fading;
+
+    static GameAudio I {
+        get {
+            if (instance == null) {
+                var go = new GameObject ("Game Audio");
+                DontDestroyOnLoad (go);
+                instance = go.AddComponent<GameAudio> ();
+                instance.Init ();
+            }
+            return instance;
+        }
+    }
+
+    public static GameAudioBank Bank { get { return I.bank; } }
+
+    void Init () {
+        bank = Resources.Load<GameAudioBank> ("GameAudioBank");
+        if (bank == null) {
+            Debug.LogError ("[GameAudio] Resources/GameAudioBank.asset missing: build with QubBuild so it gets generated.");
+            bank = ScriptableObject.CreateInstance<GameAudioBank> ();
+        }
+        menuSrc = NewSource (bank.menuMusic, true);
+        gameSrc = NewSource (bank.gameplayMusic, true);
+        sfx = new AudioSource[SfxVoices];
+        for (int i = 0; i < SfxVoices; i++) sfx [i] = NewSource (null, false);
+    }
+
+    AudioSource NewSource (AudioClip clip, bool loop) {
+        var s = gameObject.AddComponent<AudioSource> ();
+        s.clip = clip;
+        s.loop = loop;
+        s.playOnAwake = false;
+        s.spatialBlend = 0f;
+        s.ignoreListenerPause = true;
+        return s;
+    }
+
+    static bool MusicEnabled { get { return PlayerPrefs.GetInt ("BkMusicEnabled") == 1; } }
+    static bool SoundEnabled { get { return PlayerPrefs.GetInt ("SoundEnabled") == 1; } }
+
+    // ------------------------------------------------------------------ music
+
+    // Silences the old per-scene music source (its clip plays on awake) and adopts its volume.
+    public static void TakeOverSceneMusic (AudioSource sceneSource) {
+        if (sceneSource == null) return;
+        if (!I.volumeAdopted) { I.musicVolume = sceneSource.volume; I.volumeAdopted = true; }
+        sceneSource.Stop ();
+        sceneSource.enabled = false;
+    }
+
+    public static void PlayMenuMusic () { I.SwitchTo (Track.Menu); }
+    public static void PlayGameplayMusic () { I.SwitchTo (Track.Gameplay); }
+
+    public static void StopMusic () {
+        I.menuSrc.Stop ();
+        I.gameSrc.Stop ();
+        I.fading = false;
+    }
+
+    // Settings toggle: stop, or restart the track for the current scene.
+    public static void SetMusicEnabled (bool on) {
+        if (!on) { StopMusic (); return; }
+        Track t = I.current == Track.None ? Track.Menu : I.current;
+        I.current = Track.None;
+        I.SwitchTo (t);
+    }
+
+    void SwitchTo (Track t) {
+        bool playing = menuSrc.isPlaying || gameSrc.isPlaying;
+        if (t == current && playing) return;
+        current = t;
+        if (!MusicEnabled) { StopMusic (); return; }
+
+        if (!playing) {
+            // Fresh start: both tracks begin on the same audio sample; only the wanted one is audible.
+            menuSrc.volume = t == Track.Menu ? musicVolume : 0f;
+            gameSrc.volume = t == Track.Gameplay ? musicVolume : 0f;
+            double start = AudioSettings.dspTime + 0.3;
+            if (menuSrc.clip != null) menuSrc.PlayScheduled (start);
+            if (gameSrc.clip != null) gameSrc.PlayScheduled (start);
+            fading = false;
+        } else {
+            AlignSilentTrack ();
+            fading = true;
+        }
+    }
+
+    void Update () {
+        if (menuSrc == null) return;
+        if (fading) {
+            float step = Time.unscaledDeltaTime * musicVolume / CrossfadeTime;
+            float menuTarget = current == Track.Menu ? musicVolume : 0f;
+            float gameTarget = current == Track.Gameplay ? musicVolume : 0f;
+            menuSrc.volume = Mathf.MoveTowards (menuSrc.volume, menuTarget, step);
+            gameSrc.volume = Mathf.MoveTowards (gameSrc.volume, gameTarget, step);
+            if (Mathf.Approximately (menuSrc.volume, menuTarget) && Mathf.Approximately (gameSrc.volume, gameTarget))
+                fading = false;
+        } else {
+            AlignSilentTrack ();
+        }
+    }
+
+    // The two tracks aren't exactly the same length, so they drift apart a little on every loop.
+    // Nudge whichever one is currently silent back onto the audible one (inaudible, it's at volume 0).
+    void AlignSilentTrack () {
+        if (!menuSrc.isPlaying || !gameSrc.isPlaying || menuSrc.clip == null || gameSrc.clip == null) return;
+        AudioSource lead = current == Track.Gameplay ? gameSrc : menuSrc;
+        AudioSource follow = lead == gameSrc ? menuSrc : gameSrc;
+        if (follow.volume > 0f) return;
+        double leadTime = (double)lead.timeSamples / lead.clip.frequency;
+        int target = (int)(leadTime * follow.clip.frequency);
+        if (target >= follow.clip.samples) return;      // lead is in the tail the follower doesn't have; wait for its loop
+        if (Mathf.Abs (follow.timeSamples - target) > follow.clip.frequency / 500)   // > 2 ms off
+            follow.timeSamples = target;
+    }
+
+    // ------------------------------------------------------------------ sound effects
+
+    public static void PlaySfx (AudioClip clip, float pitch = 1f, float volume = 1f) {
+        if (clip == null || !SoundEnabled) return;
+        var g = I;
+        AudioSource s = g.sfx [g.nextVoice];
+        g.nextVoice = (g.nextVoice + 1) % SfxVoices;
+        s.Stop ();
+        s.clip = clip;
+        s.pitch = pitch;
+        s.volume = volume;
+        s.Play ();
+    }
+
+    public static void Click () { PlaySfx (Bank.cubeMoveDown, 1f, MoveDownVolume); }       // menu buttons
+    public static void MoveDown () { PlaySfx (Bank.cubeMoveDown, 1f, MoveDownVolume); }
+    public static void MoveHoriz () { PlaySfx (Bank.cubeMoveHoriz, 1f, MoveHorizVolume); }
+    public static void Land () { PlaySfx (Bank.cubeMoveDown, LandPitch, MoveDownVolume); }
+    public static void CubeDestroyed () { PlaySfx (Bank.cubeDestroy, 1f, CubeDestroyVolume); }
+    public static void Destroy2x2 () { PlaySfx (Bank.destroy2x2, 1f, Destroy2x2Volume); }
+    public static void GameEnd () { PlaySfx (Bank.gameEnd, 1f, GameEndVolume); }
+}

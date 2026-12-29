@@ -16,6 +16,10 @@ public class MainMenuController : MonoBehaviour {
 	AudioSource aud,bkAud;
 	GameController gameControllerScript; 
 
+	void Awake(){
+		GameAudio.TakeOverSceneMusic (backGroundMusicController.GetComponent<AudioSource> ());
+	}
+
 	void Start(){
 		gameControllerScript = GameObject.FindGameObjectWithTag ("GameDataController").GetComponent<GameController> ();
 		aud = GetComponent<AudioSource> ();
@@ -31,11 +35,11 @@ public class MainMenuController : MonoBehaviour {
 		}
 		if(PlayerPrefs.GetInt ("BkMusicEnabled")==1){
 			bkMusicEnabled.text="ON";
-			bkAud.PlayDelayed (0.5f);
+			GameAudio.PlayMenuMusic ();
 		}
 		else{
 			bkMusicEnabled.text="OFF";
-			bkAud.Stop ();
+			GameAudio.StopMusic ();
 		}
 		if(PlayerPrefs.GetInt ("VibrationEnabled")==1){
 			vibrationEnabled.text="ON";
@@ -72,8 +76,9 @@ public class MainMenuController : MonoBehaviour {
 
 	public void NewGame(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
+		GameAudio.PlayGameplayMusic ();          // crossfade starts during the scene fade
 		settingsPanel.SetActive (false);
 		highscorePanel.SetActive (false);
 		mainMenuBtns.SetActive (false);
@@ -82,7 +87,7 @@ public class MainMenuController : MonoBehaviour {
 
 	public void HighScore(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		mainMenuBtns.SetActive (false);
 		highscorePanel.SetActive (true);
@@ -92,7 +97,7 @@ public class MainMenuController : MonoBehaviour {
 	public void Settings(){
 	    // change game player pref and then call a function to assign re-game variables according to new value player pref
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		mainMenuBtns.SetActive(false);
 		settingsPanel.SetActive (true);
@@ -101,14 +106,14 @@ public class MainMenuController : MonoBehaviour {
 
 	public void Exit(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		Application.Quit ();
 	}
 
 	public void MainMenuBtn(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		settingsPanel.SetActive (false);
 		inSettings = false;
@@ -119,7 +124,7 @@ public class MainMenuController : MonoBehaviour {
 
 	public void ColourValueChangeBtn(int dir){           // -1: Decrease ;;;  +1:Increase
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		if (dir > 0) {            // Increase
 			PlayerPrefs.SetInt ("Colors",(PlayerPrefs.GetInt ("Colors")+1));
@@ -145,7 +150,7 @@ public class MainMenuController : MonoBehaviour {
 
 	public void SpeedValueChangeBtn(int dir){           // -1: Decrease ;;;  +1:Increase
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		if (dir > 0) {     // Increase
 			PlayerPrefs.SetFloat ("FallTimeDelay",PlayerPrefs.GetFloat ("FallTimeDelay")+0.1f);
@@ -171,7 +176,7 @@ public class MainMenuController : MonoBehaviour {
 
 	public void CameraViewChangerBtn(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		if (PlayerPrefs.GetInt ("CameraType") == 3) {
 			PlayerPrefs.SetInt ("CameraType", 2);
@@ -185,15 +190,15 @@ public class MainMenuController : MonoBehaviour {
 
 	public void BkMusicEnablerBtn(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		if (PlayerPrefs.GetInt ("BkMusicEnabled") == 1) {
 			PlayerPrefs.SetInt ("BkMusicEnabled", 0);
-			bkAud.Stop ();
+			GameAudio.SetMusicEnabled (false);
 		} 
 		else {
 			PlayerPrefs.SetInt ("BkMusicEnabled", 1);
-			bkAud.Play ();
+			GameAudio.SetMusicEnabled (true);
 		}
 		if(PlayerPrefs.GetInt ("BkMusicEnabled")==1){
 			bkMusicEnabled.text="ON";
@@ -206,7 +211,7 @@ public class MainMenuController : MonoBehaviour {
 
 	public void SoundEnablerBtn(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		if ((PlayerPrefs.GetInt ("SoundEnabled") == 1) ){
 			PlayerPrefs.SetInt ("SoundEnabled", 0);
@@ -225,7 +230,7 @@ public class MainMenuController : MonoBehaviour {
 
 	public void VibrationEnablerBtn(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		if ((PlayerPrefs.GetInt ("VibrationEnabled") == 1) ){
 			PlayerPrefs.SetInt ("VibrationEnabled", 0);

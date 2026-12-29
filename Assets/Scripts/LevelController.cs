@@ -18,6 +18,7 @@ public class LevelController : MonoBehaviour {
 	GameController gameControllerScript; 
 
 	void Awake(){
+		GameAudio.TakeOverSceneMusic (backGroundMusicController.GetComponent<AudioSource> ());
 		gameControllerScript = GameObject.FindGameObjectWithTag ("GameDataController").GetComponent<GameController> ();
 		switch (gameControllerScript.cameraType) {
 		case 2:
@@ -46,7 +47,6 @@ public class LevelController : MonoBehaviour {
 	void Start(){
 		aud = GetComponent<AudioSource> ();
 		bkAud = backGroundMusicController.GetComponent<AudioSource> ();
-		aud.clip = clickAudio;
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
 			muteBtn.SetActive (true);
 			unMuteBtn.SetActive (false);
@@ -58,13 +58,12 @@ public class LevelController : MonoBehaviour {
 		if (PlayerPrefs.GetInt ("BkMusicEnabled") == 1) {
 			musicOffBtn.SetActive (true);
 			musicOnBtn.SetActive (false);
-			bkAud.clip = playBkMusic;
-			bkAud.PlayDelayed (0.5f);
+			GameAudio.PlayGameplayMusic ();
 		} 
 		else {
 			musicOffBtn.SetActive (false);
-			musicOnBtn.SetActive (true);	
-			bkAud.Stop ();
+			musicOnBtn.SetActive (true);
+			GameAudio.StopMusic ();
 		}
 		if (PlayerPrefs.GetInt ("VibrationEnabled") == 1) {
 			vibDisablBtn.SetActive (false);
@@ -86,20 +85,13 @@ public class LevelController : MonoBehaviour {
 		gameScript.enabled = false;
 		gameOver = true;
 		Debug.Log ("Game Over");
-		if (PlayerPrefs.GetInt ("BkMusicEnabled") == 1) {
-			bkAud.Stop ();
-		} 
+		GameAudio.StopMusic ();                   // game over screen has no music
 		StartCoroutine (GameEnd (score));
 	}
 	IEnumerator GameEnd(int score){
 		yield return new WaitForSeconds(0.5f);
 		gameOverPanel.SetActive (true);
 		SetHighscore (score);
-		if (PlayerPrefs.GetInt ("BkMusicEnabled") == 1) {
-			bkAud.clip = overBkMusic;
-			bkAud.volume = 0.15f;
-			bkAud.Play ();
-		} 
 		yield return new WaitForSeconds(0.5f);
 		gameControllerScript.showInterstitialAd ();            //  show interinstial ads
 	}
@@ -107,8 +99,7 @@ public class LevelController : MonoBehaviour {
 
 	public void Pause(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.clip = clickAudio;
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		pausePanel.SetActive (true);
 		Time.timeScale = 0;
@@ -116,8 +107,7 @@ public class LevelController : MonoBehaviour {
 
 	public void UnPause(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.clip = clickAudio;
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		Time.timeScale = 1;
 		pausePanel.SetActive (false);
@@ -130,7 +120,7 @@ public class LevelController : MonoBehaviour {
 	}
 	public void UnMute(){
 		PlayerPrefs.SetInt ("SoundEnabled", 1);
-		aud.Play ();
+		GameAudio.Click ();
 		muteBtn.SetActive (true);
 		unMuteBtn.SetActive (false);
 	}
@@ -139,21 +129,19 @@ public class LevelController : MonoBehaviour {
 		PlayerPrefs.SetInt ("BkMusicEnabled", 0);
 		musicOffBtn.SetActive (false);
 		musicOnBtn.SetActive (true);
-		bkAud.Stop ();
+		GameAudio.StopMusic ();
 	}
 	public void MusicOn(){
 		PlayerPrefs.SetInt ("BkMusicEnabled", 1);
 		musicOffBtn.SetActive (true);
 		musicOnBtn.SetActive (false);
-		bkAud.clip = playBkMusic;
-		bkAud.Play ();
+		GameAudio.SetMusicEnabled (true);
 	}
 
 
 	public void VibEnable(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.clip = clickAudio;
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		PlayerPrefs.SetInt ("VibrationEnabled", 0);
 		vibEnablerBtn.SetActive (false);
@@ -161,8 +149,7 @@ public class LevelController : MonoBehaviour {
 	}
 	public void VibDisable(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.clip = clickAudio;
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		PlayerPrefs.SetInt ("VibrationEnabled", 1);
 		vibEnablerBtn.SetActive (true);
@@ -171,8 +158,7 @@ public class LevelController : MonoBehaviour {
 
 	public void Restart(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.clip = clickAudio;
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		Time.timeScale = 1;
 		SceneManager.LoadScene("Game_Scene");
@@ -180,8 +166,7 @@ public class LevelController : MonoBehaviour {
 
 	public void MainMenu(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
-			aud.clip = clickAudio;
-			aud.Play ();
+			GameAudio.Click ();
 		}
 		Time.timeScale = 1;
 		SimpleSceneFader.ChangeSceneWithFade("Main_Menu");
