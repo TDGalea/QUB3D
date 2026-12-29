@@ -49,17 +49,22 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		levelControllerScript = GameObject.FindGameObjectWithTag ("LevelDataController").GetComponent<LevelController> ();
 		gameControllerScript = GameObject.FindGameObjectWithTag ("GameDataController").GetComponent<GameController> ();
 		levelControllerScript.gameScript = this.gameObject.GetComponent<Game> ();
-		colours = gameControllerScript.colours;
-		fallTimeDelay = gameControllerScript.fallTimeDelay;
+		if (GameMode.Practice) {
+			colours = GameMode.PracticeColours;
+			fallTimeDelay = GameMode.SpeedToDelay (GameMode.PracticeSpeed);
+		} else {
+			level = 1;
+			colours = GameMode.LevelColours (level);
+			fallTimeDelay = GameMode.LevelDelay (level);
+		}
 	}
 
 	void Start () {
 		aud = GetComponent<AudioSource> ();
 		scoreTxtAnimator = scoreTxtGameObj.GetComponent<Animator> ();
 		copy_FallTimeOffset = fallTimeDelay;
-		baseScore = ((9 - (int)(fallTimeDelay * 10)) * baseScore) + ((4 - colours) * baseScore / 2);
-		scoreMultiplier = colours - 1;
 		scoreText.text = "0";
+		CreateLevelText ();
 
 		// Swipe controls replace the on-screen buttons; CameraFit keeps the board on narrow screens.
 		if (GetComponent<SwipeControls> () == null) gameObject.AddComponent<SwipeControls> ();
@@ -190,23 +195,23 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		nextWaveCubes=2;   // pieces are always pairs (3-cube pieces were hard to follow once they tumble)
 		switch (nextWaveCubes) {
 		case 2:
-			nextCellData1 = Random.Range (1, colours + 1);
+			nextCellData1 = RandomColour ();
 			CellDataDisplayer (nextTile1, nextCellData1);
 			do {
-				nextCellData2 = Random.Range (1, colours + 1);
+				nextCellData2 = RandomColour ();
 			} while((nextCellData2 == nextCellData1)&&(nextCellData2==currentCell1Data));
 			CellDataDisplayer (nextTile2, nextCellData2);
 			nextTile3.gameObject.SetActive (false);
 			break;
 		case 3:
-			nextCellData1 = Random.Range (1, colours + 1);
+			nextCellData1 = RandomColour ();
 			CellDataDisplayer (nextTile1, nextCellData1);
 			do {
-				nextCellData2 = Random.Range (1, colours + 1);
+				nextCellData2 = RandomColour ();
 			} while((nextCellData2 == nextCellData1)&&(nextCellData2==currentCell1Data));
 			CellDataDisplayer (nextTile2, nextCellData2);
 			do {
-				nextCellData3 = Random.Range (1, colours + 1);
+				nextCellData3 = RandomColour ();
 			} while(nextCellData3 == nextCellData1);
 			CellDataDisplayer (nextTile3, nextCellData3);
 			break;
@@ -275,10 +280,12 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 	// After a piece lands: let any unsupported cube (e.g. a partner left hanging) fall first, then look for
 	// clusters; clear one, settle again, repeat (chains). Finally spawn the next piece.
 	IEnumerator DestroyerUpdate (Vector2 landedCell) {
+		int chainStep = 0;
 		while (true) {
 			yield return StartCoroutine (Settle ());
 			if (!FindCluster (landedCell)) break;
-			yield return StartCoroutine (ClearCluster ());
+			chainStep++;
+			yield return StartCoroutine (ClearCluster (chainStep));
 		}
 		destroy = false;
 		StartWave ();
@@ -317,7 +324,7 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		return false;
 	}
 
-	IEnumerator ClearCluster () {
+	IEnumerator ClearCluster (int chainStep) {
 		SyncCellDisplay ();   // make sure just-landed cubes are drawn before measuring/colouring anything
 
 		// 2x2 squares inside the cluster get a glowing outline straight away (and count towards the future powerup meter)
@@ -339,19 +346,73 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 			GameAudio.CubeDestroyed ();              // one per cube
 			cellData [r, c] = 0;
 		}
-		int addScore = baseScore + ((adjSameDataCells.Count () - 4) * scoreMultiplier * baseScore);  // Bonus granted = ((count-4)*multiplier) *
-		score = score + addScore;
+		int addScore = GameMode.ClearScore (adjSameDataCells.Count, chainStep);
 		scoreTxtAnimator.SetTrigger ("Inc");
 		GameObject popUpCanv = Instantiate (popUpTxtCanvas, transform.position, Quaternion.identity) as GameObject;
 		PopUpTxtScript popUpScript = popUpCanv.GetComponent<PopUpTxtScript> ();
 		popUpScript.addScore = addScore;
-		scoreText.text = score.ToString ();
+		AddScore (addScore);
 
 		foreach (SquareOutline o in outlines) if (o != null) o.FadeOut (ClearEndDelay);
 		yield return new WaitForSeconds (ClearEndDelay);
 		destroy = false;
 	}
 
+
+	// ---------------------------------------------------------------- mode, level & score
+
+	[HideInInspector]
+	public int level = 1;                     // arcade level (stays 1 in practice)
+	Text levelText;
+	float levelPulseStart = -1f;
+
+	int RandomColour () { return GameMode.ColourAt (Random.Range (0, colours)); }
+
+	public void AddScore (int points) {
+		score += points;
+		scoreText.text = score.ToString ();
+		if (!GameMode.Practice) {
+			int newLevel = GameMode.LevelForScore (score);
+			if (newLevel > level) SetLevel (newLevel);
+		}
+	}
+
+	void SetLevel (int newLevel) {
+		level = newLevel;
+		colours = GameMode.LevelColours (level);
+		fallTimeDelay = copy_FallTimeOffset = GameMode.LevelDelay (level);
+		UpdateLevelText ();
+		levelPulseStart = Time.time;
+	}
+
+	// A small line under the score: "LEVEL n" in arcade, "PRACTICE" in practice. Cloned from the score text.
+	void CreateLevelText () {
+		GameObject go = Instantiate (scoreText.gameObject, scoreText.transform.parent);
+		go.name = "Level Text";
+		foreach (Animator a in go.GetComponentsInChildren<Animator> ()) Destroy (a);
+		levelText = go.GetComponent<Text> ();
+		levelText.fontSize = Mathf.Max (10, Mathf.RoundToInt (scoreText.fontSize * 0.45f));
+		levelText.color = new Color (1f, 1f, 1f, 0.75f);
+		levelText.raycastTarget = false;
+		RectTransform rt = go.GetComponent<RectTransform> ();
+		RectTransform srt = scoreText.GetComponent<RectTransform> ();
+		rt.anchoredPosition = srt.anchoredPosition + new Vector2 (0, -srt.sizeDelta.y);
+		rt.sizeDelta = new Vector2 (srt.sizeDelta.x * 2f, srt.sizeDelta.y * 0.6f);
+		UpdateLevelText ();
+	}
+
+	void UpdateLevelText () {
+		if (levelText == null) return;
+		levelText.text = GameMode.Practice ? "PRACTICE" : "LEVEL " + level;
+	}
+
+	void UpdateLevelPulse () {
+		if (levelText == null || levelPulseStart < 0) return;
+		float t = (Time.time - levelPulseStart) / 0.6f;                 // brief pop on level up
+		float s = t >= 1f ? 1f : 1f + 0.5f * Mathf.Sin (t * Mathf.PI);
+		levelText.transform.localScale = Vector3.one * s;
+		if (t >= 1f) levelPulseStart = -1f;
+	}
 
 	// ---------------------------------------------------------------- clear timing & 2x2 squares
 

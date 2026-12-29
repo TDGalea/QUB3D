@@ -172,17 +172,13 @@ public class LevelController : MonoBehaviour {
 		SimpleSceneFader.ChangeSceneWithFade("Main_Menu");
 	}
 
-	void SetHighscore(int currentGameScore){    // "Highscore1 is the highest score which is stored in '0' indice of this array"
-		int[] tempHighScore = new int[8];
-		for (int i = 0; i <= 6; i++) {
-			tempHighScore [i] = PlayerPrefs.GetInt ("Highscore" + (i + 1).ToString ());   // '0' indice stores previous highest score 
-		}
-		tempHighScore [7] = currentGameScore;   // last indice of array stores current score;
-		Array.Sort(tempHighScore);
-		for (int i = 0; i <= 6; i++) {
-			PlayerPrefs.SetInt ("Highscore" + (i + 1).ToString (),tempHighScore [7-i]);  
-		}
-		if (currentGameScore == PlayerPrefs.GetInt ("Highscore1")) {
+	void SetHighscore(int currentGameScore){    // arcade and practice have separate top-7 tables
+		bool practice = GameMode.Practice;
+		string detail = practice
+			? "S" + GameMode.PracticeSpeed + " C" + GameMode.PracticeColours
+			: "LV " + (gameScript != null ? gameScript.level : 1);
+		int rank = Leaderboard.Submit (practice, currentGameScore, detail);
+		if (rank == 1) {
 			highscoreText.gameObject.SetActive (true);
 			Instantiate (glitter, transform.position, Quaternion.identity);
 		}

@@ -55,9 +55,9 @@ public partial class Game {
 		int n = firstWave ? 2 : nextWaveCubes;
 		int[] c = new int[n];
 		if (firstWave) {
-			c [0] = Random.Range (1, colours + 1);
+			c [0] = RandomColour ();
 			for (int i = 1; i < n; i++) {
-				do { c [i] = Random.Range (1, colours + 1); } while (c [i] == c [i - 1]);
+				do { c [i] = RandomColour (); } while (c [i] == c [i - 1]);
 			}
 		} else {
 			// Preview order matches the old layout: tile 3 sits left of tiles 1 and 2.
@@ -218,6 +218,7 @@ public partial class Game {
 			Vector3 pos = pieceCubes.Count > i ? pieceCubes [i].transform.position : TilePosition (baseRow, baseCol);
 			GameObject boom = Instantiate (explosions [pieceColours [i] - 1], pos, Quaternion.identity) as GameObject;
 			GameAudio.CubeDestroyed ();
+			AddScore (GameMode.LostCube);                  // top cube knocked off: small consolation, as in the original
 			Destroy (boom, 1.5f);
 		}
 
@@ -299,6 +300,7 @@ public partial class Game {
 	}
 
 	void Update () {
+		UpdateLevelPulse ();
 		UpdatePieceAnimation ();
 	}
 
