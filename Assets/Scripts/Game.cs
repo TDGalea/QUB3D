@@ -77,6 +77,11 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 
 		GenerateMap ();
 		hud = SpecialsHud.Create (this, scoreText);      // after the board exists (icons take the cube colours)
+		UiSkin.Apply (scoreText.canvas.rootCanvas.transform);
+		foreach (string n in new[] { "Vibration Enabler Btn", "Vibration Disabler Btn" }) {      // match the other pause toggles
+			Transform t = FindDeep (scoreText.canvas.rootCanvas.transform, n);
+			if (t != null) ((RectTransform)t).sizeDelta = new Vector2 (100f, 100f);
+		}
 		ApplyDebugSpecials ();
 	}
 
@@ -446,6 +451,12 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		foreach (UIVertex v in gen.verts) top = Mathf.Max (top, v.position.y);
 		Vector3 world = scoreText.rectTransform.TransformPoint (new Vector3 (0, top / scoreText.pixelsPerUnit, 0));
 		return RectTransformUtility.WorldToScreenPoint (cam, world).y;
+	}
+
+	static Transform FindDeep (Transform t, string name) {
+		if (t.name == name) return t;
+		foreach (Transform c in t) { Transform f = FindDeep (c, name); if (f != null) return f; }
+		return null;
 	}
 
 	void UpdateLevelText () {

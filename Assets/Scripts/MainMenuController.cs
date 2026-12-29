@@ -48,6 +48,7 @@ public class MainMenuController : MonoBehaviour {
 		}
 		BuildModePanel ();
 		BuildHighscoreTabs ();
+		SkinMenu ();
 		RefreshPracticeFields ();
 		HighScoreDisplay ();
 	}
@@ -307,6 +308,34 @@ public class MainMenuController : MonoBehaviour {
 	static void SetHeight (Transform content, float h) {
 		RectTransform rt = (RectTransform)content;
 		rt.sizeDelta = new Vector2 (rt.sizeDelta.x, h);
+	}
+
+	// Icon style shared with the specials; the main buttons in one still column under a plain white title.
+	void SkinMenu () {
+		UiSkin.Apply (mainMenuBtns.transform.root);
+		UiSkin.Header (settingsPanel.transform.Find ("Settings Image").GetComponent<Image> (), "settings");
+		UiSkin.Header (modePanel.transform.Find ("Settings Image").GetComponent<Image> (), "play");
+		Transform hs = highscorePanel.transform.Find ("Highscore Image");
+		if (hs != null) UiSkin.Header (hs.GetComponent<Image> (), "leaderboard");
+
+		foreach (GameObject panel in new[] { settingsPanel, modePanel, highscorePanel }) {
+			Transform back = panel.transform.Find ("Back Button");
+			if (back != null) UiSkin.InsetLeft ((RectTransform)back, 14f);
+		}
+
+		string[] column = { "Start Game Button", "HighScore Button", "Settings Button", "Exit Button" };
+		const float size = 110f, step = 135f, top = 120f;
+		for (int i = 0; i < column.Length; i++) {
+			RectTransform rt = (RectTransform)mainMenuBtns.transform.Find (column [i]);
+			UiSkin.Still (rt.gameObject);
+			rt.sizeDelta = new Vector2 (size, size);
+			rt.anchoredPosition = new Vector2 (0, top - i * step);
+		}
+		Transform title = mainMenuBtns.transform.Find ("Game Name Text");
+		UiSkin.Still (title.gameObject);
+		Text titleText = title.GetComponent<Text> ();
+		titleText.color = Color.white;
+		titleText.text = "QUB3D";
 	}
 
 	// ARCADE / PRACTICE tabs under the highscore list, cloned from a list entry.

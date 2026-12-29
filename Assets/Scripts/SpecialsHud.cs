@@ -222,48 +222,14 @@ public class SpecialsHud : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- icons
-    // A rounded square in the cube style (bright outline, dark fill) with a simple glyph.
-
-    const int N = 128;
+    // Drawn with the shared UiIcons art (rounded box, bright outline, dark fill) in the cube colour.
 
     Sprite IconSprite (Game.Special s, Color colour) {
-        var tex = new Texture2D (N, N, TextureFormat.RGBA32, false);
-        var px = new Color[N * N];
-        Color fill = new Color (colour.r * 0.22f, colour.g * 0.22f, colour.b * 0.22f, 0.92f);
-        for (int y = 0; y < N; y++)
-            for (int x = 0; x < N; x++) {
-                Vector2 p = new Vector2 (x + 0.5f, y + 0.5f);
-                float d = RoundedBox (p, new Vector2 (64, 64), new Vector2 (60, 60), 20);
-                Color c = Color.clear;
-                if (d < 0) c = fill;
-                float border = Mathf.Clamp01 (1f - Mathf.Abs (d + 4f) / 4.5f);          // ~8px outline
-                c = Over (c, colour, border);
-                float g = Glyph (s, p);
-                if (g > 0) c = Over (c, s == Game.Special.Colour ? PaletteAt (p) : colour, g);
-                px [y * N + x] = c;
-            }
-        tex.SetPixels (px);
-        tex.filterMode = FilterMode.Bilinear;
-        tex.Apply ();
-        return Sprite.Create (tex, new Rect (0, 0, N, N), new Vector2 (0.5f, 0.5f), 100f);
+        return UiIcons.Draw (p => Glyph (s, p), colour, s == Game.Special.Colour ? (System.Func<Vector2, Color>)PaletteAt : null, true);
     }
 
-    static float RoundedBox (Vector2 p, Vector2 centre, Vector2 half, float r) {
-        Vector2 q = new Vector2 (Mathf.Abs (p.x - centre.x), Mathf.Abs (p.y - centre.y)) - half + new Vector2 (r, r);
-        return new Vector2 (Mathf.Max (q.x, 0), Mathf.Max (q.y, 0)).magnitude + Mathf.Min (Mathf.Max (q.x, q.y), 0) - r;
-    }
-
-    static Color Over (Color under, Color top, float a) {
-        a = Mathf.Clamp01 (a) * top.a;
-        Color c = Color.Lerp (under, top, a);
-        c.a = Mathf.Max (under.a, a);
-        return c;
-    }
-
-    static float Box (Vector2 p, float x0, float y0, float x1, float y1) {
-        float d = Mathf.Max (Mathf.Max (x0 - p.x, p.x - x1), Mathf.Max (y0 - p.y, p.y - y1));
-        return Mathf.Clamp01 (0.5f - d);
-    }
+    static float Box (Vector2 p, float x0, float y0, float x1, float y1) { return UiIcons.Box (p, x0, y0, x1, y1); }
+    static float RoundedBox (Vector2 p, Vector2 centre, Vector2 half, float r) { return UiIcons.RoundedBox (p, centre, half, r); }
 
     float Glyph (Game.Special s, Vector2 p) {
         switch (s) {
