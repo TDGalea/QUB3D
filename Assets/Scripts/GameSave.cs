@@ -63,7 +63,7 @@ public partial class Game
             colours = d.colours;
             fallTimeDelay = GameMode.SpeedToDelay (d.speed);
         } else {
-            level = Mathf.Max (1, d.level);
+            level = Mathf.Clamp (d.level, 1, GameMode.MaxLevel);
             colours = GameMode.LevelColours (level);
             fallTimeDelay = GameMode.LevelDelay (level);
         }

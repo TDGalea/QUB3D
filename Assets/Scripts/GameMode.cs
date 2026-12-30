@@ -2,7 +2,8 @@ using UnityEngine;
 
 // Which mode is being played, and the rules that depend on it.
 //
-// Arcade: starts slow with 3 colours; the level rises with score, speeding up and adding colours.
+// Arcade: starts slow with 3 colours; the level rises with score, speeding up and adding colours,
+// up to level 16.
 // Practice: the player picks a fixed speed (1-8) and colour count (3-7); separate leaderboard.
 public static class GameMode
 {
@@ -27,7 +28,8 @@ public static class GameMode
     // ---------------------------------------------------------------- speed
     // "Speed" 1..8 is the menu scale: seconds per step = (9 - speed) / 10, so 1 = 0.8s and 8 = 0.1s.
     public const int MinSpeed = 1, MaxSpeed = 8;
-    public const int FastestLevel = 20;          // arcade reaches speed 8 here and stays there
+    public const int FastestLevel = 20;          // where the speed curve would reach 8 (shapes the curve only)
+    public const int MaxLevel = 16;              // the top level: speed and colours stop rising here, as in the original
 
     public static float SpeedToDelay (int speed) { return (9 - Mathf.Clamp (speed, MinSpeed, MaxSpeed)) / 10f; }
 
@@ -50,7 +52,7 @@ public static class GameMode
 
     public static int LevelForScore (int score) {
         int level = 1;
-        while (score >= LevelStartScore (level + 1)) level++;
+        while (level < MaxLevel && score >= LevelStartScore (level + 1)) level++;
         return level;
     }
 

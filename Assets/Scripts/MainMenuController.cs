@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -52,6 +53,8 @@ public class MainMenuController : MonoBehaviour {
 		BuildHighscoreTabs ();
 		BuildVolumeSliders ();
 		SkinMenu ();
+		MatchRowLabels (modePanel);
+		MatchRowLabels (settingsPanel);
 		RefreshPracticeFields ();
 		HighScoreDisplay ();
 	}
@@ -285,6 +288,26 @@ public class MainMenuController : MonoBehaviour {
 
 	// Mode panel: a copy of the settings panel holding ARCADE and PRACTICE rows, plus the practice
 	// COLOURS and SPEED pickers (moved here from settings). The Play button opens it.
+	// After fitting, gives a panel's row headings (ARCADE, PRACTICE, COLOURS, SPEED...) one size:
+	// the smallest any of them needed.
+	static void MatchRowLabels (GameObject panel) {
+		Transform content = panel.transform.Find ("Settings Scroll View/Viewport/Content");
+		var labels = new List<Text> ();
+		foreach (Text t in content.GetComponentsInChildren<Text> (true))
+			if (t.GetComponentInParent<Button> (true) == null && t.name != "Field value Text" && !t.name.Contains ("Level"))
+				labels.Add (t);
+		if (labels.Count == 0) return;
+		foreach (Text t in labels)
+			if (t.resizeTextForBestFit) {          // best-fit size isn't fontSize: size it ourselves instead
+				t.resizeTextForBestFit = false;
+				t.fontSize = t.resizeTextMaxSize;
+				UiSkin.FitWords (t);
+			}
+		int size = int.MaxValue;
+		foreach (Text t in labels) size = Mathf.Min (size, t.fontSize);
+		foreach (Text t in labels) t.fontSize = size;
+	}
+
 	void BuildModePanel () {
 		Transform settingsContent = settingsPanel.transform.Find ("Settings Scroll View/Viewport/Content");
 		Transform colourRow = settingsContent.Find ("Field Panel");
@@ -341,6 +364,10 @@ public class MainMenuController : MonoBehaviour {
 					t.raycastTarget = false;                         // its box now overlaps GO: don't swallow the taps
 					RectTransform lrt = (RectTransform)t.transform;
 					lrt.anchoredPosition = new Vector2 (0, lrt.anchoredPosition.y);
+					// keep clear of the GO button (and, by symmetry, the left edge), like COLOURS / SPEED
+					lrt.anchorMin = new Vector2 (0.5f, lrt.anchorMin.y);
+					lrt.anchorMax = new Vector2 (0.5f, lrt.anchorMax.y);
+					lrt.sizeDelta = new Vector2 (((RectTransform)row).rect.width - 2 * 115f, lrt.sizeDelta.y);
 				}
 			}
 		}
@@ -414,7 +441,7 @@ public class MainMenuController : MonoBehaviour {
 			float y = RowY (i);
 			// columns fit the narrowest canvas (about 416 units wide), not the 450-unit panel
 			Text rank = UiKit.Label (panel, "Rank " + (i + 1), (i + 1).ToString (), font, 26, new Vector2 (-172, y), new Vector2 (40, 50), TextAnchor.MiddleRight);
-			rows [i].name = UiKit.Label (panel, "Name " + (i + 1), "", font, 26, new Vector2 (-80, y), new Vector2 (130, 50), TextAnchor.MiddleLeft);
+			rows [i].name = UiKit.Label (panel, "Name " + (i + 1), "", font, 26, new Vector2 (-68, y), new Vector2 (125, 50), TextAnchor.MiddleLeft);
 			rows [i].score = UiKit.Label (panel, "Score " + (i + 1), "", font, 26, new Vector2 (55, y), new Vector2 (120, 50), TextAnchor.MiddleRight);
 			rows [i].detail = UiKit.Label (panel, "Detail " + (i + 1), "", font, 17, new Vector2 (157, y), new Vector2 (64, 50), TextAnchor.MiddleRight);
 			rank.color = rows [i].name.color = rows [i].score.color = c;
@@ -445,13 +472,13 @@ public class MainMenuController : MonoBehaviour {
 				holder.anchorMin = holder.anchorMax = new Vector2 (0.5f, 1f);
 				holder.pivot = new Vector2 (0.5f, 1f);
 				holder.anchoredPosition = new Vector2 (row.anchoredPosition.x, y);
-				Text pct = UiKit.Label (holder, "Level", "", MenuFont, 22, new Vector2 (150, 0), new Vector2 (70, sliderH));   // (the font has no % sign)
+				Text pct = UiKit.Label (holder, "Level", "", MenuFont, 22, new Vector2 (150, 0), new Vector2 (70, sliderH));
 				float start = music ? GameAudio.MusicLevel : GameAudio.SoundLevel;
-				pct.text = Mathf.RoundToInt (start * 100).ToString ();
+				pct.text = Mathf.RoundToInt (start * 100).ToString () + "%";
 				UiKit.Slider (holder, "Slider", new Vector2 (-30, 0), new Vector2 (280, sliderH), start,
 					v => {
 						if (music) GameAudio.SetMusicLevel (v); else GameAudio.SetSoundLevel (v);
-						pct.text = Mathf.RoundToInt (v * 100).ToString ();
+						pct.text = Mathf.RoundToInt (v * 100).ToString () + "%";
 					},
 					() => { PlayerPrefs.Save (); if (!music) GameAudio.Click (); });       // sample the new sound level
 				y -= sliderH + gap;

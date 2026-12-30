@@ -38,6 +38,35 @@ public static class UiSkin
             }
             SetButton (b, img, glyph);
         }
+        foreach (Text t in root.GetComponentsInChildren<Text> (true)) FitWords (t);
+    }
+
+    // Shrinks a text until its longest word fits its box, so a wider font can't push words past
+    // their box (a word too wide wraps letter by letter and then gets cut off). Best-fit texts just
+    // get room to shrink further.
+    public static void FitWords (Text t) {
+        if (t == null || string.IsNullOrEmpty (t.text) || t.font == null) return;
+        if (t.resizeTextForBestFit) {
+            t.resizeTextMinSize = Mathf.Min (t.resizeTextMinSize, Mathf.Max (1, t.resizeTextMaxSize / 3));
+            return;
+        }
+        t.verticalOverflow = VerticalWrapMode.Overflow;   // a taller line than the box: spill, don't vanish
+        float width = ((RectTransform)t.transform).rect.width;
+        if (width <= 1f) return;
+        TextGenerator gen = t.cachedTextGeneratorForLayout;
+        int size = t.fontSize, min = Mathf.Max (8, size / 2);
+        while (size > min && WidestWord (t, gen, size) > width) size--;
+        t.fontSize = size;
+    }
+
+    static float WidestWord (Text t, TextGenerator gen, int size) {
+        TextGenerationSettings s = t.GetGenerationSettings (Vector2.zero);
+        s.fontSize = size;
+        s.resizeTextForBestFit = false;
+        float widest = 0f;
+        foreach (string w in t.text.Split (new[] { ' ', '\n' }, System.StringSplitOptions.RemoveEmptyEntries))
+            widest = Mathf.Max (widest, gen.GetPreferredWidth (w, s) / t.pixelsPerUnit);
+        return widest;
     }
 
     static void SetButton (Button b, Image img, string glyph) {
