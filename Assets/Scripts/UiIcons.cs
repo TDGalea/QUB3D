@@ -92,6 +92,7 @@ public static class UiIcons
         case "menu":        return Menu;
         case "leaderboard": return p => Mathf.Max (Box (p, 52, 32, 76, 88), Mathf.Max (Box (p, 26, 32, 48, 70), Box (p, 80, 32, 102, 58)));
         case "settings":    return Gear;
+        case "controls":    return Keyboard;
         case "restart":     return Restart;
         case "music":       return Music;
         case "music-off":   return Off (Music);
@@ -169,6 +170,17 @@ public static class UiIcons
     }
 
     // ---------------------------------------------------------------- shape helpers (128 space)
+
+    // A small keyboard: frame, two rows of keys and a space bar.
+    static float Keyboard (Vector2 p) {
+        float v = Mathf.Max (Mathf.Max (Box (p, 20, 86, 108, 93), Box (p, 20, 35, 108, 42)),
+                             Mathf.Max (Box (p, 20, 35, 27, 93), Box (p, 101, 35, 108, 93)));
+        for (int i = 0; i < 5; i++) {
+            float x = 33 + i * 13;
+            v = Mathf.Max (v, Mathf.Max (Box (p, x, 70, x + 8, 78), Box (p, x, 58, x + 8, 66)));
+        }
+        return Mathf.Max (v, Box (p, 44, 47, 84, 53));
+    }
 
     public static float RoundedBox (Vector2 p, Vector2 centre, Vector2 half, float r) {
         Vector2 q = new Vector2 (Mathf.Abs (p.x - centre.x), Mathf.Abs (p.y - centre.y)) - half + new Vector2 (r, r);

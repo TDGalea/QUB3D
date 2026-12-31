@@ -75,6 +75,8 @@ public partial class Game
                 if (p > 0 && specialsHeld < MaxSpecials) powerSegments = Mathf.Min (p, PowerSegments - 1);
                 int sc = intent.Call<int> ("getIntExtra", "debugScore", 0);   // start with points, e.g. to test name entry
                 if (sc > 0) AddScore (sc);
+                if (intent.Call<bool> ("hasExtra", "debugFx"))      // star level, see FxQuality.Debug
+                    FxQuality.Debug (intent.Call<int> ("getIntExtra", "debugFx", 0));
                 int f = intent.Call<int> ("getIntExtra", "debugFill", 0);   // pre-filled rows, no same colours touching
                 for (int m = 0; m < Mathf.Min (f, (int)mapSize.y - 2); m++)
                     for (int c = 0; c < (int)mapSize.x; c++)
@@ -172,8 +174,7 @@ public partial class Game
                 if (colour <= 0) continue;
                 if (!first) yield return new WaitForSeconds (CubeDestroyInterval);
                 first = false;
-                GameObject boom = Instantiate (explosions [colour - 1], cell [cellRC.x * (int)mapSize.x + cellRC.y].transform.position, Quaternion.identity) as GameObject;
-                Destroy (boom, 1.5f);
+                SpawnExplosion (colour, cell [cellRC.x * (int)mapSize.x + cellRC.y].transform.position);
                 GameAudio.CubeDestroyed ();
                 Haptics.CubeDestroyed ();
                 cellData [cellRC.x, cellRC.y] = 0;
@@ -191,6 +192,96 @@ public partial class Game
 
     // ---------------------------------------------------------------- blue: pick a colour
 
+    // A special from its key. Blue then works without a touch screen: left / right step through the
+    // colours on the board (every cube of the chosen one pulses), its key or Select confirms, Back cancels.
+    public void UseSpecialFromKey (Special s) {
+        if (s == Special.Colour && pickingColour) {
+            if (keyPick) ConfirmKeyPick (); else CancelColourPick ();
+            return;
+        }
+        UseSpecial (s);
+        if (s == Special.Colour && pickingColour) {
+            keyPick = true;
+            pickColour = MostCommonColour ();
+            if (hud != null) hud.ShowHint ("CHOOSE A COLOUR");
+        }
+    }
+
+    bool keyPick;                 // the blue pick was started from a key
+    int pickColour;               // the colour chosen with the keys
+    int backConsumedFrame = -1;
+    public bool BackConsumed { get { return backConsumedFrame == Time.frameCount; } }
+
+    // Colours with at least one cube on the board or in the falling piece, in introduction order.
+    List<int> ColoursPresent () {
+        var present = new List<int> ();
+        for (int i = 0; i < GameMode.MaxColours; i++) {
+            int c = GameMode.ColourAt (i);
+            if (CountColour (c) > 0) present.Add (c);
+        }
+        return present;
+    }
+
+    int CountColour (int colour) {
+        int n = 0;
+        for (int r = 0; r < (int)mapSize.y; r++)
+            for (int c = 0; c < (int)mapSize.x; c++) if (cellData [r, c] == colour) n++;
+        if (pieceColours != null)
+            for (int i = 0; i < pieceColours.Length && i < pieceCubes.Count; i++) if (pieceCubes [i] != null && pieceColours [i] == colour) n++;
+        return n;
+    }
+
+    int MostCommonColour () {
+        int best = 0, bestN = 0;
+        foreach (int c in ColoursPresent ()) { int n = CountColour (c); if (n > bestN) { best = c; bestN = n; } }
+        return best;
+    }
+
+    void UpdateKeyPick () {
+        List<int> present = ColoursPresent ();
+        if (present.Count == 0) return;
+        int at = Mathf.Max (0, present.IndexOf (pickColour));
+        if (Controls.Repeat (GameAction.Left)) at = (at + present.Count - 1) % present.Count;
+        if (Controls.Repeat (GameAction.Right)) at = (at + 1) % present.Count;
+        if (present [at] != pickColour) { pickColour = present [at]; GameAudio.Click (); }
+        if (Controls.ConfirmPressed ()) ConfirmKeyPick ();
+    }
+
+    void ConfirmKeyPick () {
+        if (pickColour <= 0) { CancelColourPick (); return; }
+        EndKeyPick ();
+        pickingColour = false;
+        if (hud != null) hud.ShowHint (null);
+        controlEnabled = true;
+        StartCoroutine (RunClear (ColourCells (pickColour)));
+    }
+
+    // While choosing with keys, every cube of the chosen colour pulses.
+    Vector3[] cubeBaseScale;
+
+    void PulsePickedColour () {
+        if (!pickingColour || !keyPick || cell.Count == 0) return;
+        if (cubeBaseScale == null) {
+            cubeBaseScale = new Vector3[cell [0].transform.childCount];
+            for (int i = 0; i < cubeBaseScale.Length; i++) cubeBaseScale [i] = cell [0].transform.GetChild (i).localScale;
+        }
+        float k = 1f + 0.14f * Mathf.Sin (Time.unscaledTime * 9f);
+        for (int r = 0; r < (int)mapSize.y; r++)
+            for (int c = 0; c < (int)mapSize.x; c++) {
+                int colour = cellData [r, c];
+                if (colour <= 0) continue;
+                cell [r * (int)mapSize.x + c].transform.GetChild (colour - 1).localScale = cubeBaseScale [colour - 1] * (colour == pickColour ? k : 1f);
+            }
+    }
+
+    void EndKeyPick () {
+        if (!keyPick) return;
+        keyPick = false;
+        if (cubeBaseScale == null) return;
+        foreach (GameObject g in cell)
+            for (int i = 0; i < cubeBaseScale.Length && i < g.transform.childCount; i++) g.transform.GetChild (i).localScale = cubeBaseScale [i];
+    }
+
     void BeginColourPick () {
         pickingColour = true;
         controlEnabled = false;                          // swipes do nothing while choosing
@@ -199,6 +290,7 @@ public partial class Game
     }
 
     void CancelColourPick () {
+        EndKeyPick ();
         pickingColour = false;
         if (hud != null) hud.ShowHint (null);
         if (pieceActive && !gameOver) { controlEnabled = true; ScheduleFall (); }
@@ -207,6 +299,9 @@ public partial class Game
 
     void UpdateColourPick () {
         if (!pickingColour || Time.timeScale == 0) return;
+        if (Controls.BackPressed ()) { backConsumedFrame = Time.frameCount; CancelColourPick (); return; }   // back cancels any pick
+        if (keyPick) UpdateKeyPick ();
+        if (!pickingColour) return;
         Vector2 pos;
         if (Input.touchCount > 0) {
             Touch t = Input.GetTouch (0);
@@ -219,6 +314,7 @@ public partial class Game
 
         int colour = ColourAtScreen (pos);
         if (colour <= 0) return;                             // missed: keep waiting
+        EndKeyPick ();
         pickingColour = false;
         if (hud != null) hud.ShowHint (null);
         controlEnabled = true;                               // RunClear expects to take control from an active piece

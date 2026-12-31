@@ -16,10 +16,7 @@ public class GameController : MonoBehaviour {
 
 		DontDestroyOnLoad (this.gameObject);
 
-		Screen.autorotateToLandscapeLeft = false;
-		Screen.autorotateToLandscapeRight = false;
-		Screen.autorotateToPortrait = true;
-		Screen.autorotateToPortraitUpsideDown = true;
+		ScreenShape.ApplyOrientation ();          // phones portrait, TVs landscape, tablets either
 
 		cameraType = PlayerPrefs.GetInt ("CameraType");
 		SceneManager.LoadScene ("Main_Menu");

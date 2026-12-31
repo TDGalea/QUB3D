@@ -76,9 +76,14 @@ public class LevelController : MonoBehaviour {
 		}
 	}
 
+	// Back (Escape / Android back) or the Pause key: pause, or resume if already paused. Back is
+	// left alone while it's cancelling a blue colour pick or a menu overlay (name entry) is open.
 	void Update(){
-		if((Input.GetKeyDown(KeyCode.Escape))&&(!gameOver)){
-			Pause ();
+		if (gameOver || KeyNav.Modal != null) return;
+		bool back = (pausePanel.activeSelf ? Controls.MenuBackPressed () : Controls.BackPressed ()) && !gameScript.BackConsumed && !gameScript.pickingColour;
+		if (back || Controls.Pressed (GameAction.Pause) || Controls.StartPressed ()) {
+			if (pausePanel.activeSelf) UnPause ();
+			else Pause ();
 		}
 	}
 

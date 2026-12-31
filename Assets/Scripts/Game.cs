@@ -69,7 +69,7 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		copy_FallTimeOffset = fallTimeDelay;
 		scoreText.text = "0";
 		CreateLevelText ();
-		AvoidCutout ();
+		if (!ScreenShape.Wide) AvoidCutout ();          // (widescreen moves the score beside the board)
 
 		// Swipe controls replace the on-screen buttons; CameraFit keeps the board on narrow screens.
 		if (GetComponent<SwipeControls> () == null) gameObject.AddComponent<SwipeControls> ();
@@ -91,7 +91,7 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 	}
 
 	void LateUpdate(){            // Update cell GameObject realtime 
-		if (!gameOver) SyncCellDisplay ();
+		if (!gameOver) { SyncCellDisplay (); PulsePickedColour (); }
 	}
 
 	void SyncCellDisplay () {
@@ -355,8 +355,7 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 		for (int ind = 0; ind < adjSameDataCells.Count; ind++) {
 			if (ind > 0) yield return new WaitForSeconds (CubeDestroyInterval);
 			int r = (int)adjSameDataCells [ind].x, c = (int)adjSameDataCells [ind].y;
-			GameObject newExplosion = Instantiate (explosions [cellData [r, c] - 1], cell [r * (int)mapSize.x + c].transform.position, Quaternion.identity) as GameObject;
-			Destroy (newExplosion, 1.5f);
+			SpawnExplosion (cellData [r, c], cell [r * (int)mapSize.x + c].transform.position);
 			if (ind == 0 && squares.Count > 0) GameAudio.Destroy2x2 ();
 			GameAudio.CubeDestroyed ();              // one per cube
 			Haptics.CubeDestroyed ();

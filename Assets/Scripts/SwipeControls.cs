@@ -3,7 +3,8 @@ using UnityEngine;
 // Gesture controls, replacing the on-screen move/rotate/drop buttons.
 //   Drag left/right: tip the piece one step per cell-width dragged (follows your finger)
 //   Drag down      : one gravity step per cell-width dragged, straight away
-// Keyboard in the editor: arrows / A,D tip, Down/S step down.
+// Keys (rebindable, see Controls): move left / right / down, repeating every 0.25s while held,
+// and one key per special.
 [RequireComponent(typeof(Game))]
 public class SwipeControls : MonoBehaviour
 {
@@ -185,10 +186,22 @@ public class SwipeControls : MonoBehaviour
         mode = Mode.Undecided;
     }
 
+    bool downLocked;     // the held Down key landed a piece: let go before it moves the next one
+
+    static readonly (GameAction key, Game.Special special)[] SpecialKeys = {
+        (GameAction.Rows, Game.Special.Rows), (GameAction.Columns, Game.Special.Columns),
+        (GameAction.Colour, Game.Special.Colour), (GameAction.Freeze, Game.Special.Freeze),
+    };
+
     void HandleKeyboard()
     {
-        if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) game.HorizontalMoveBtn(-1);
-        if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) game.HorizontalMoveBtn(1);
-        if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) game.DownStep();
+        foreach (var k in SpecialKeys)
+            if (Controls.Pressed(k.key)) game.UseSpecialFromKey(k.special);
+        if (game.pickingColour) return;           // left / right choose the colour instead (GameSpecials)
+
+        if (Controls.Repeat(GameAction.Left)) game.HorizontalMoveBtn(-1);
+        if (Controls.Repeat(GameAction.Right)) game.HorizontalMoveBtn(1);
+        if (downLocked && !Controls.Held(GameAction.Down)) downLocked = false;
+        if (!downLocked && Controls.Repeat(GameAction.Down) && !game.DownStep()) downLocked = true;
     }
 }

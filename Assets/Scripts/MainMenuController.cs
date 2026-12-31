@@ -12,6 +12,7 @@ public class MainMenuController : MonoBehaviour {
 
 	private bool inSettings=false,inHighscore=false;
 	GameObject modePanel;                 // Play -> Arcade / Practice (+ practice colours & speed), built in code
+	ControlsPage controlsPage;            // Settings -> Controls (key binding), built in code
 	Text arcadeTab, practiceTab;          // highscore panel tabs, built in code
 	bool showingPracticeBoard = false;
 
@@ -49,6 +50,7 @@ public class MainMenuController : MonoBehaviour {
 		}
 		Leaderboard.ClearOldTables ();
 		BuildModePanel ();
+		BuildControls ();
 		BuildHighscoreRows ();
 		BuildHighscoreTabs ();
 		BuildVolumeSliders ();
@@ -59,9 +61,23 @@ public class MainMenuController : MonoBehaviour {
 		HighScoreDisplay ();
 	}
 
+	// The fly-through camera's 100° field of view is vertical. On a wide screen that opens up to ~130°
+	// across and looks out past the tunnel walls, so there it is held at 100° across instead: the same
+	// tunnel view as portrait, turned on its side.
+	const float TunnelFov = 100f;
+	Camera tunnelCam;
+	void LateUpdate(){
+		if (tunnelCam == null) tunnelCam = Camera.main;
+		if (tunnelCam == null) return;
+		float aspect = (float)Screen.width / Screen.height;
+		tunnelCam.fieldOfView = aspect > 1f ? Camera.HorizontalToVerticalFieldOfView (TunnelFov, aspect) : TunnelFov;
+	}
+
 	void Update(){
-		if (Input.GetKeyDown (KeyCode.Escape)) {
-			if (inSettings || inHighscore) {
+		if (Controls.MenuBackPressed ()) {
+			if (controlsPage != null && controlsPage.gameObject.activeSelf) {
+				if (!controlsPage.Listening) CloseControls ();     // (while listening, Back cancels that instead)
+			} else if (inSettings || inHighscore) {
 				MainMenuBtn ();
 				inSettings = false;
 				inHighscore = false;
@@ -308,6 +324,31 @@ public class MainMenuController : MonoBehaviour {
 		foreach (Text t in labels) t.fontSize = size;
 	}
 
+	// A CONTROLS row at the end of the settings list, opening the key binding page.
+	void BuildControls () {
+		Transform settingsContent = settingsPanel.transform.Find ("Settings Scroll View/Viewport/Content");
+		Transform toggleRow = settingsContent.Find ("Field Panel (2)");
+		controlsPage = ControlsPage.Build (settingsPanel, toggleRow, MenuFont, CloseControls);
+		Transform row = MakeGoRow (toggleRow, settingsContent, "CONTROLS", -10000f, OpenControls);   // sorted last by BuildVolumeSliders
+		foreach (Button b in row.GetComponentsInChildren<Button> (true)) {
+			b.name = "Controls Button";
+			Text t = b.GetComponentInChildren<Text> (true);
+			if (t != null) t.text = "";
+		}
+	}
+
+	void OpenControls () {
+		GameAudio.Click ();
+		settingsPanel.SetActive (false);
+		controlsPage.gameObject.SetActive (true);
+	}
+
+	void CloseControls () {
+		GameAudio.Click ();
+		controlsPage.gameObject.SetActive (false);
+		settingsPanel.SetActive (true);
+	}
+
 	void BuildModePanel () {
 		Transform settingsContent = settingsPanel.transform.Find ("Settings Scroll View/Viewport/Content");
 		Transform colourRow = settingsContent.Find ("Field Panel");
@@ -346,7 +387,7 @@ public class MainMenuController : MonoBehaviour {
 		Rewire (mainMenuBtns.transform.Find ("Start Game Button").GetComponent<Button> (), OpenModePanel);
 	}
 
-	void MakeGoRow (Transform template, Transform parent, string label, float y, UnityEngine.Events.UnityAction action) {
+	Transform MakeGoRow (Transform template, Transform parent, string label, float y, UnityEngine.Events.UnityAction action) {
 		Transform row = Instantiate (template.gameObject, parent).transform;
 		row.name = label + " Row";
 		((RectTransform)row).anchoredPosition = new Vector2 (((RectTransform)template).anchoredPosition.x, y);
@@ -371,6 +412,7 @@ public class MainMenuController : MonoBehaviour {
 				}
 			}
 		}
+		return row;
 	}
 
 	static void MoveRow (Transform row, Transform parent, float y) {
@@ -392,7 +434,7 @@ public class MainMenuController : MonoBehaviour {
 		Transform hs = highscorePanel.transform.Find ("Highscore Image");
 		if (hs != null) UiSkin.Header (hs.GetComponent<Image> (), "leaderboard");
 
-		foreach (GameObject panel in new[] { settingsPanel, modePanel, highscorePanel }) {
+		foreach (GameObject panel in new[] { settingsPanel, modePanel, highscorePanel, controlsPage.gameObject }) {
 			Transform back = panel.transform.Find ("Back Button");
 			if (back != null) UiSkin.InsetLeft ((RectTransform)back, 14f);
 		}

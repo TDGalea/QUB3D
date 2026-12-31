@@ -21,6 +21,13 @@ public static class AppIdentity {
             PlayerSettings.SetApplicationIdentifier (t, PackageId);
         PlayerSettings.bundleVersion = Version;
         PlayerSettings.Android.bundleVersionCode = VersionCode;
+        // Any orientation allowed; DeviceShape (and QubActivity on Android) keep phones portrait.
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+        PlayerSettings.allowedAutorotateToPortrait = true;
+        PlayerSettings.allowedAutorotateToPortraitUpsideDown = true;
+        PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+        PlayerSettings.allowedAutorotateToLandscapeRight = true;
+        PlayerSettings.useAnimatedAutorotation = true;
         AssetDatabase.SaveAssets ();
     }
 }

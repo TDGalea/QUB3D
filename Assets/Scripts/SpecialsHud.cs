@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // The POWER blocks (one per special that can be held, four sections each) and the four special
-// buttons, along the bottom of the game screen.
+// buttons: along the bottom of the screen in portrait; in widescreen the power bar sits in the column
+// left of the board and the specials stack in the column to its right.
 // Built in code (icons are drawn procedurally) so the scenes don't need editing.
 public class SpecialsHud : MonoBehaviour
 {
@@ -44,7 +45,10 @@ public class SpecialsHud : MonoBehaviour
         root.anchoredPosition = Vector2.zero;
         root.sizeDelta = Vector2.zero;
         canvasRT = canvasRect;
-        float W = canvasRect.rect.width;
+        // Sizes scale with W, the screen width in portrait. Widescreen scales the canvas to 800 high,
+        // and each side column is a little narrower than a portrait screen.
+        float W = ScreenShape.Wide ? 448f : canvasRect.rect.width;
+        iconStep = W * 0.215f;
 
         float icon = W * 0.17f, step = W * 0.215f;
         int fontSize = Mathf.Max (12, Mathf.RoundToInt (style.fontSize * 0.5f));
@@ -53,10 +57,13 @@ public class SpecialsHud : MonoBehaviour
         iconRow = Row ("Icon Row");
 
         // POWER  [||||]  [||||]  [||||]
-        MakeText ("Power Label", "POWER", style, fontSize, new Vector2 (-W * 0.36f, 0), new Vector2 (W * 0.22f, W * 0.08f), TextAnchor.MiddleCenter);
+        powerLabel = (RectTransform)MakeText ("Power Label", "POWER", style, fontSize, new Vector2 (-W * 0.36f, 0), new Vector2 (W * 0.22f, W * 0.08f), TextAnchor.MiddleCenter).transform;
+        labelPortrait = powerLabel.anchoredPosition;
+        labelWide = new Vector2 (0, W * 0.075f);
         int nb = Game.MaxSpecials, ns = Game.PowerSegments;
         float blockW = W * 0.19f, blockH = W * 0.04f, blockGap = W * 0.055f, secGap = W * 0.008f;
         float firstX = W * 0.1f - (nb - 1) * (blockW + blockGap) * 0.5f;
+        blockShift = W * 0.1f;   // portrait: blocks sit right of the label; widescreen: centred under it
         float secW = (blockW - secGap * (ns - 1)) / ns;
         sections = new Image[nb, ns];
         glows = new Image[nb];
@@ -155,18 +162,48 @@ public class SpecialsHud : MonoBehaviour
         freezeText.text = game.freezeRemaining > 0 ? game.freezeRemaining.ToString () : "";
     }
 
-    // Rows sit in the gap under the board: power bar a quarter of the way down, icons at about 62%.
-    // Done a couple of frames in, once CameraFit has settled the camera.
+    float iconStep;
+    RectTransform powerLabel;
+    Vector2 labelPortrait, labelWide;
+    float blockShift;
+    bool blocksCentred;
+    int laidOutW, laidOutH;
+
+    // Portrait: rows sit in the gap under the board, power bar a quarter of the way down, icons at
+    // about 62%. Widescreen: power bar low in the left column, specials stacked in the right one.
+    // Done a couple of frames in, once CameraFit has settled the camera, and again if the screen turns.
     void LateUpdate () {
+        if (Screen.width != laidOutW || Screen.height != laidOutH) { laidOutW = Screen.width; laidOutH = Screen.height; layoutFrames = 0; }
         if (layoutFrames < 0) return;
         if (++layoutFrames < 3) return;
         layoutFrames = -1;
+        game.LayoutSides ();
         Canvas canvas = canvasRT.GetComponent<Canvas> ();
         Camera uiCam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-        float boardBottom = game.BoardBottomScreenY ();
-        float gap = Mathf.Max (boardBottom, Screen.height * 0.12f);
-        barRow.anchoredPosition = ScreenToCanvas (gap * 0.78f, uiCam);
-        iconRow.anchoredPosition = ScreenToCanvas (gap * 0.40f, uiCam);
+        bool wide = ScreenShape.Wide;
+        // Widescreen: POWER above the blocks, so the row is no wider than the blocks (narrow side columns clipped it)
+        powerLabel.anchoredPosition = wide ? labelWide : labelPortrait;
+        if (wide != blocksCentred) {
+            float dx = wide ? -blockShift : blockShift;
+            foreach (var b in blocks) b.anchoredPosition += new Vector2 (dx, 0);
+            blocksCentred = wide;
+        }
+        for (int i = 0; i < buttons.Length; i++)
+            ((RectTransform)buttons [i].transform).anchoredPosition = wide ? new Vector2 (0, -(i - 1.5f) * iconStep * 1.15f) : new Vector2 ((i - 1.5f) * iconStep, 0);
+        if (wide) {
+            game.SideColumns (out float left, out float right);
+            barRow.position = new Vector3 (left, Screen.height * 0.3f, 0);         // overlay canvas: pixels
+            iconRow.position = new Vector3 (right, Screen.height * 0.47f, 0);
+            hintText.transform.SetParent (iconRow, false);
+            ((RectTransform)hintText.transform).anchoredPosition = new Vector2 (0, iconStep * 2.6f);
+        } else {
+            float boardBottom = game.BoardBottomScreenY ();
+            float gap = Mathf.Max (boardBottom, Screen.height * 0.12f);
+            barRow.anchoredPosition = ScreenToCanvas (gap * 0.78f, uiCam);
+            iconRow.anchoredPosition = ScreenToCanvas (gap * 0.40f, uiCam);
+            hintText.transform.SetParent (barRow, false);
+            ((RectTransform)hintText.transform).anchoredPosition = new Vector2 (0, canvasRT.rect.width * 0.1f);
+        }
     }
 
     Vector2 ScreenToCanvas (float screenY, Camera uiCam) {

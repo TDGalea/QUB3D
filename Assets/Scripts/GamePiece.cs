@@ -222,10 +222,9 @@ public partial class Game {
 		int keep = standing ? 1 : PieceLength;            // a piece that lands standing loses its upper cubes
 		for (int i = keep; i < PieceLength; i++) {
 			Vector3 pos = pieceCubes.Count > i ? pieceCubes [i].transform.position : TilePosition (baseRow, baseCol);
-			GameObject boom = Instantiate (explosions [pieceColours [i] - 1], pos, Quaternion.identity) as GameObject;
+			SpawnExplosion (pieceColours [i], pos);
 			GameAudio.CubeDestroyed ();
 			Haptics.CubeDestroyed ();
-			Destroy (boom, 1.5f);
 		}
 
 		Vector2 checkCell = new Vector2 (baseRow, baseCol);

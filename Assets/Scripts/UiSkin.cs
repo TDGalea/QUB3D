@@ -16,7 +16,7 @@ public static class UiSkin
         { "Back Button", "back" }, { "Increase Button", "up" }, { "Decrease Button", "down" },
         // game: pause button, pause menu and game over
         { "Pause Button", "pause" }, { "Resume Button", "play" }, { "Main Menu Btn", "menu" },
-        { "Replay Button", "restart" },
+        { "Replay Button", "restart" }, { "Controls Button", "controls" },
         { "Music Off Btn", "music" }, { "Music On Btn", "music-off" },          // named after what they do
         { "Mute Btn", "sound" }, { "UnMute Btn", "sound-off" },
         // (the original names are swapped: "Enabler" is shown while vibration is on, and turns it off)
@@ -31,6 +31,7 @@ public static class UiSkin
             if (Skip.Contains (b.name) || b.name.EndsWith (" Special")) continue;
             Image img = b.GetComponent<Image> ();
             if (img == null) continue;                                       // text-only buttons (highscore tabs)
+            if (img.type == Image.Type.Sliced) continue;                     // outlined text buttons (key slots, RESET) keep their shape
             string glyph;
             if (!Glyphs.TryGetValue (b.name, out glyph)) {
                 if (b.GetComponentInChildren<Text> (true) == null) { Debug.Log ("[UiSkin] no icon for " + b.name); continue; }
