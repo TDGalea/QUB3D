@@ -47,7 +47,7 @@ public class SpecialsHud : MonoBehaviour
         canvasRT = canvasRect;
         // Sizes scale with W, the screen width in portrait. Widescreen scales the canvas to 800 high,
         // and each side column is a little narrower than a portrait screen.
-        float W = ScreenShape.Wide ? 448f : canvasRect.rect.width;
+        float W = builtW = ScreenShape.Wide ? WideWidth : PortraitWidth (canvasRect);
         iconStep = W * 0.215f;
 
         float icon = W * 0.17f, step = W * 0.215f;
@@ -163,17 +163,22 @@ public class SpecialsHud : MonoBehaviour
     }
 
     float iconStep;
+    float builtW;                  // the W the rows were built for; they're scaled to the W of the moment
+    const float WideWidth = 448f;
     RectTransform powerLabel;
     Vector2 labelPortrait, labelWide;
     float blockShift;
     bool blocksCentred;
     int laidOutW, laidOutH;
+    bool laidOutWide;
 
     // Portrait: rows sit in the gap under the board, power bar a quarter of the way down, icons at
     // about 62%. Widescreen: power bar low in the left column, specials stacked in the right one.
     // Done a couple of frames in, once CameraFit has settled the camera, and again if the screen turns.
     void LateUpdate () {
-        if (Screen.width != laidOutW || Screen.height != laidOutH) { laidOutW = Screen.width; laidOutH = Screen.height; layoutFrames = 0; }
+        if (Screen.width != laidOutW || Screen.height != laidOutH || ScreenShape.Wide != laidOutWide) {
+            laidOutW = Screen.width; laidOutH = Screen.height; laidOutWide = ScreenShape.Wide; layoutFrames = 0;
+        }
         if (layoutFrames < 0) return;
         if (++layoutFrames < 3) return;
         layoutFrames = -1;
@@ -181,6 +186,10 @@ public class SpecialsHud : MonoBehaviour
         Canvas canvas = canvasRT.GetComponent<Canvas> ();
         Camera uiCam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
         bool wide = ScreenShape.Wide;
+        // The rows were built for the shape the game started in; scale them for this one (a tablet
+        // turned, a window resized).
+        float scale = (wide ? WideWidth : PortraitWidth (canvasRT)) / builtW;
+        barRow.localScale = iconRow.localScale = new Vector3 (scale, scale, 1f);
         // Widescreen: POWER above the blocks, so the row is no wider than the blocks (narrow side columns clipped it)
         powerLabel.anchoredPosition = wide ? labelWide : labelPortrait;
         if (wide != blocksCentred) {
@@ -202,8 +211,15 @@ public class SpecialsHud : MonoBehaviour
             barRow.anchoredPosition = ScreenToCanvas (gap * 0.78f, uiCam);
             iconRow.anchoredPosition = ScreenToCanvas (gap * 0.40f, uiCam);
             hintText.transform.SetParent (barRow, false);
-            ((RectTransform)hintText.transform).anchoredPosition = new Vector2 (0, canvasRT.rect.width * 0.1f);
+            ((RectTransform)hintText.transform).anchoredPosition = new Vector2 (0, builtW * 0.1f);
         }
+    }
+
+    // Portrait sizes go with the screen's width, but no more than a portrait screen's: a desktop window
+    // that's portrait only because it's too narrow for widescreen would otherwise get giant buttons.
+    public const float PortraitMaxAspect = 0.75f;
+    static float PortraitWidth (RectTransform canvas) {
+        return Mathf.Min (canvas.rect.width, canvas.rect.height * PortraitMaxAspect);
     }
 
     Vector2 ScreenToCanvas (float screenY, Camera uiCam) {

@@ -110,11 +110,15 @@ public static class Controls
     // Fixed keys, not rebindable: Back (Escape is also Android's back button) and Select. A controller's
     // B is always Back in menus; in play it's Back (pause) and START pauses, unless bound to an action.
     public static bool BackPressed () { return EscapePressed () || PadFallback (KeyCode.JoystickButton1); }
-    public static bool MenuBackPressed () { return EscapePressed () || Input.GetKeyDown (KeyCode.JoystickButton1); }
+    public static bool MenuBackPressed () { return EscapePressed () || Down (KeyCode.JoystickButton1); }
     public static bool EscapePressed () { return Input.GetKeyDown (KeyCode.Escape); }
     public static bool StartPressed () { return PadFallback (KeyCode.JoystickButton10); }
 
-    static bool PadFallback (KeyCode k) { return Input.GetKeyDown (k) && !IsBound ((int)k); }
+    static bool PadFallback (KeyCode k) { return Down (k) && !IsBound ((int)k); }
+
+    // A key (or a Mac controller's button presented as one: see MacPad) pressed this frame, or held.
+    public static bool Down (KeyCode k) { return Input.GetKeyDown (k) || MacPad.Pressed (k); }
+    public static bool Hold (KeyCode k) { return Input.GetKey (k) || MacPad.Held (k); }
 
     public static bool IsBound (int code) {
         Load ();
@@ -124,19 +128,19 @@ public static class Controls
     }
     public static bool ConfirmPressed () {
         return Input.GetKeyDown (KeyCode.Return) || Input.GetKeyDown (KeyCode.KeypadEnter) ||
-               Input.GetKeyDown (KeyCode.Space) || Input.GetKeyDown (KeyCode.JoystickButton0);
+               Input.GetKeyDown (KeyCode.Space) || Down (KeyCode.JoystickButton0);
     }
 
     // ---------------------------------------------------------------- keys
 
     public static bool KeyDown (int code) {
         if (code >= RemoteBase) { PollRemote (); int r = code - RemoteBase; return r < RemoteCount && remoteDown [r]; }
-        return code > 0 && Input.GetKeyDown ((KeyCode)code);
+        return code > 0 && Down ((KeyCode)code);
     }
 
     public static bool KeyHeld (int code) {
         if (code >= RemoteBase) { PollRemote (); int r = code - RemoteBase; return r < RemoteCount && remoteHeld [r]; }
-        return code > 0 && Input.GetKey ((KeyCode)code);
+        return code > 0 && Hold ((KeyCode)code);
     }
 
     static KeyCode[] listenable;
@@ -155,6 +159,8 @@ public static class Controls
             listenable = list.ToArray ();
         }
         for (int r = 0; r < RemoteCount; r++) if (KeyDown (RemoteBase + r)) return RemoteBase + r;
+        KeyCode pad = MacPad.AnyPressed ();
+        if (pad != KeyCode.None) return (int)pad;
         if (!Input.anyKeyDown) return None;
         foreach (KeyCode k in listenable) if (Input.GetKeyDown (k)) return (int)k;
         return None;

@@ -19,6 +19,7 @@ public class CameraFit : MonoBehaviour
     Vector3 basePos;
     Quaternion baseRot;
     int lastW, lastH;
+    bool lastWide;
 
     void Awake()
     {
@@ -31,15 +32,33 @@ public class CameraFit : MonoBehaviour
 
     void LateUpdate()
     {
-        if (Screen.width == lastW && Screen.height == lastH) return;
+        if (Screen.width == lastW && Screen.height == lastH && ScreenShape.Wide == lastWide) return;
         lastW = Screen.width;
         lastH = Screen.height;
+        lastWide = ScreenShape.Wide;          // (which can change at the same size: see ScreenShape.Wide)
         transform.SetPositionAndRotation(basePos, baseRot);
         if (ScreenShape.Wide) FitWide(); else Fit();
     }
 
+    // Portrait on a screen that isn't tall (a desktop window just too narrow for widescreen): the board
+    // would fill the height, under the score above and the power bar and specials below. There it must
+    // also fit between them. Phones and portrait tablets keep the framing they were made with.
+    float bandBottom, bandTop = 1f;
+    void PortraitBand()
+    {
+        bandBottom = 0f; bandTop = 1f;
+        float h = Screen.height;
+        if (Screen.width < h * SpecialsHud.PortraitMaxAspect) return;
+        float w = Mathf.Min(Screen.width, h * SpecialsHud.PortraitMaxAspect);   // SpecialsHud's portrait width, in pixels
+        bandBottom = PortraitHudGap * w / h;
+        Game game = FindAnyObjectByType<Game>();
+        if (game != null) bandTop = game.TopHudBottom() / h - 0.01f;
+    }
+    const float PortraitHudGap = 0.42f;      // room under the board for the power bar and specials, in portrait widths
+
     void Fit()
     {
+        PortraitBand();
         if (cam.orthographic)
         {
             cam.orthographicSize = baseOrthoSize;
@@ -58,13 +77,15 @@ public class CameraFit : MonoBehaviour
         }
     }
 
-    // True if every board corner (at floor and cube-top height) is inside the horizontal viewport.
+    // True if every board corner (at floor and cube-top height) is inside the horizontal viewport
+    // (and the portrait band, where there is one).
     bool Fits()
     {
         foreach (Vector3 corner in Corners())
         {
             Vector3 v = cam.WorldToViewportPoint(corner);
             if (v.z <= 0 || v.x < edgeMargin || v.x > 1 - edgeMargin) return false;
+            if (v.y < bandBottom || v.y > bandTop) return false;
         }
         return true;
     }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 // Where the HUD goes. Portrait keeps the scene's layout: score and next piece above the board,
 // power and specials below. Widescreen puts the score, level, next piece and power bar in the column
@@ -23,6 +24,18 @@ public partial class Game
                     y0 = Mathf.Min (y0, p.y); y1 = Mathf.Max (y1, p.y);
                 }
         return Rect.MinMaxRect (x0, y0, x1, y1);
+    }
+
+    // Portrait: the lowest of the score and level, in pixels from the bottom.
+    public float TopHudBottom () {
+        var c = new Vector3[4];
+        float y = Screen.height;
+        foreach (Text t in new[] { scoreText, levelText }) {
+            if (t == null) continue;
+            t.rectTransform.GetWorldCorners (c);        // overlay canvas: pixels
+            y = Mathf.Min (y, c [0].y);
+        }
+        return y;
     }
 
     // Centre x (pixels) of the left and right columns beside the board.

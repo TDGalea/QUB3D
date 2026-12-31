@@ -109,7 +109,7 @@ public class ControlsPage : MonoBehaviour
     void StopListening () {
         listenAction = -1;
         doneFrame = Time.frameCount;
-        if (KeyNav.Modal == (object)this) KeyNav.Modal = null;
+        KeyNav.EndModal (this);
         Refresh ();
     }
 

@@ -1,5 +1,6 @@
-// Command-line Android build for QUB3D.
-// Usage: unity build --target Android --execute-method QubBuild.BuildAndroid --output Builds/QUB3D.apk
+// Command-line builds for QUB3D.
+// Android: unity build --target Android --execute-method QubBuild.BuildAndroid --output Builds/QUB3D.apk
+// Mac:     unity build --target StandaloneOSX --execute-method QubBuild.BuildMac --output Builds/Mac/QUB3D.app
 using System;
 using System.IO;
 using System.Linq;
@@ -32,6 +33,7 @@ public static class QubBuild
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
         EditorUserBuildSettings.buildAppBundle = false;
         AppIdentity.Apply();
+        MacPlugin();
         AudioConfig.Apply();
         if (!ConfigureSigning()) { EditorApplication.Exit(1); return; }
 
@@ -68,6 +70,71 @@ public static class QubBuild
             PlayerSettings.Android.keyaliasName = "";
         }
 
+        Debug.Log($"[QubBuild] Result: {report.summary.result}, size {report.summary.totalSize} bytes, errors {report.summary.totalErrors}");
+        if (report.summary.result != BuildResult.Succeeded)
+            EditorApplication.Exit(1);
+    }
+
+    // A universal (Apple silicon + Intel) Mac app, Mono. Opens in a resizable window; the green
+    // button or the system shortcut makes it full screen.
+    // The Mac plugin (Native/macOS) belongs in the Mac player only.
+    static void MacPlugin()
+    {
+        const string path = "Assets/Plugins/macOS/QubMac.bundle";
+        AssetDatabase.ImportAsset(path);
+        var imp = AssetImporter.GetAtPath(path) as PluginImporter;
+        if (imp == null) { Debug.LogWarning("[QubBuild] " + path + " missing: run Native/macOS/build.sh"); return; }
+        imp.SetCompatibleWithAnyPlatform(false);
+        imp.SetCompatibleWithEditor(false);
+        imp.SetCompatibleWithPlatform(BuildTarget.Android, false);
+        imp.SetCompatibleWithPlatform(BuildTarget.StandaloneWindows64, false);
+        imp.SetCompatibleWithPlatform(BuildTarget.StandaloneLinux64, false);
+        imp.SetCompatibleWithPlatform(BuildTarget.StandaloneOSX, true);
+        imp.SetPlatformData(BuildTarget.StandaloneOSX, "CPU", "AnyCPU");
+        imp.SaveAndReimport();
+    }
+
+    public static void BuildMac()
+    {
+        string output = GetArg("-buildOutput") ?? "Builds/Mac/QUB3D.app";
+        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX);
+
+        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        UnityEditor.OSXStandalone.UserBuildSettings.architecture = UnityEditor.Build.OSArchitecture.x64ARM64;
+        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        PlayerSettings.defaultScreenWidth = 1280;
+        PlayerSettings.defaultScreenHeight = 800;
+        PlayerSettings.resizableWindow = true;
+        PlayerSettings.macRetinaSupport = true;
+        PlayerSettings.runInBackground = false;
+        PlayerSettings.macOS.buildNumber = AppIdentity.VersionCode.ToString();
+        PlayerSettings.macOS.applicationCategoryType = "public.app-category.puzzle-games";
+        AppIdentity.Apply();
+        MacPlugin();
+        AudioConfig.Apply();
+        if (!GameAudioBankBuilder.Refresh() || !OutlineMaterialBuilder.Refresh()) { EditorApplication.Exit(1); return; }
+        Build(output, BuildTarget.StandaloneOSX);
+    }
+
+    static void Build(string output, BuildTarget target)
+    {
+        var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+        if (scenes.Length == 0) scenes = FallbackScenes;
+        var lighting = Directory.GetFiles("Assets/Scenes", "LightingData.asset", SearchOption.AllDirectories)
+                                .Concat(Directory.GetFiles("Assets/Scenes", "ReflectionProbe-*.exr", SearchOption.AllDirectories))
+                                .ToDictionary(p => p, File.ReadAllBytes);
+        BuildReport report;
+        try
+        {
+            report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                { scenes = scenes, locationPathName = output, target = target, options = BuildOptions.None });
+        }
+        finally
+        {
+            foreach (var kv in lighting)
+                if (!File.ReadAllBytes(kv.Key).SequenceEqual(kv.Value)) File.WriteAllBytes(kv.Key, kv.Value);
+        }
         Debug.Log($"[QubBuild] Result: {report.summary.result}, size {report.summary.totalSize} bytes, errors {report.summary.totalErrors}");
         if (report.summary.result != BuildResult.Succeeded)
             EditorApplication.Exit(1);

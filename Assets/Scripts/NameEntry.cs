@@ -21,7 +21,7 @@ public class NameEntry : MonoBehaviour
         if (UnityEngine.EventSystems.EventSystem.current != null) UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject (null);
     }
 
-    void OnDestroy () { if (KeyNav.Modal == (object)this) KeyNav.Modal = null; }
+    void OnDestroy () { KeyNav.EndModal (this); }
 
     // Keys: left / right pick the letter, up / down change it (repeating while held), Select confirms.
     int cursor;
@@ -30,9 +30,9 @@ public class NameEntry : MonoBehaviour
     static readonly Color CursorColour = new Color (1f, 0.92f, 0.65f);
 
     void Update () {
-        if (Input.GetKeyDown (KeyCode.LeftArrow)) { KeyNav.Using = true; cursor = (cursor + slots.Length - 1) % slots.Length; GameAudio.Click (); }
-        if (Input.GetKeyDown (KeyCode.RightArrow)) { KeyNav.Using = true; cursor = (cursor + 1) % slots.Length; GameAudio.Click (); }
-        int dir = Input.GetKey (KeyCode.UpArrow) ? 1 : Input.GetKey (KeyCode.DownArrow) ? -1 : 0;
+        if (Controls.Down (KeyCode.LeftArrow)) { KeyNav.Using = true; cursor = (cursor + slots.Length - 1) % slots.Length; GameAudio.Click (); }
+        if (Controls.Down (KeyCode.RightArrow)) { KeyNav.Using = true; cursor = (cursor + 1) % slots.Length; GameAudio.Click (); }
+        int dir = Controls.Hold (KeyCode.UpArrow) ? 1 : Controls.Hold (KeyCode.DownArrow) ? -1 : 0;
         float now = Time.unscaledTime;
         if (dir == 0) heldDir = 0;
         else if (dir != heldDir) { heldDir = dir; nextRepeat = now + 0.4f; KeyNav.Using = true; Step (cursor, dir); }

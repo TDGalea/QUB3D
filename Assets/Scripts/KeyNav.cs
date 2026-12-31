@@ -13,6 +13,15 @@ public class KeyNav : MonoBehaviour
     public static bool Using;          // keys are being used for the menus
     public static object Modal;        // a screen handling the keys itself (name entry, key listening)
 
+    // A modal screen is done. A direction still held from it (say the arrow just bound to an action)
+    // mustn't then move the highlight: directions wait until every arrow is let go.
+    public static void EndModal (object owner) {
+        if (Modal != owner) return;
+        Modal = null;
+        waitForRelease = true;
+    }
+    static bool waitForRelease;
+
     static KeyNav instance;
     Game game;
     RectTransform ring;
@@ -79,6 +88,9 @@ public class KeyNav : MonoBehaviour
             Gather ();
             Selectable current = es.currentSelectedGameObject != null ? es.currentSelectedGameObject.GetComponent<Selectable> () : null;
             bool valid = current != null && candidates.Contains (current);
+            // The EventSystem presses buttons and steps sliders for keys it reads itself, but not for a
+            // Mac controller (MacPad), so do that here: Select presses once the highlight is showing.
+            bool padPress = Using && valid && MacPad.Pressed (KeyCode.JoystickButton0);
 
             if (dir != Vector2Int.zero || confirm) {
                 if (!Using || !valid) {
@@ -93,13 +105,18 @@ public class KeyNav : MonoBehaviour
             if (dir != Vector2Int.zero && current != null) {
                 Slider slider = current as Slider;
                 bool sliderTakes = slider != null && dir.y == 0 && slider.direction <= Slider.Direction.RightToLeft;
-                if (sliderTakes) sliderMoved = true;    // the EventSystem steps the slider
+                if (sliderTakes) {
+                    sliderMoved = true;                 // the EventSystem steps the slider
+                    if (MacPad.Held (KeyCode.LeftArrow) || MacPad.Held (KeyCode.RightArrow))
+                        ExecuteEvents.Execute (current.gameObject, new AxisEventData (es) { moveDir = dir.x < 0 ? MoveDirection.Left : MoveDirection.Right }, ExecuteEvents.moveHandler);
+                }
                 else { Selectable next = Find (current, dir); if (next != null) Select (next); }
             }
+            if (padPress && current != null) ExecuteEvents.Execute (current.gameObject, new BaseEventData (es), ExecuteEvents.submitHandler);
         }
 
         // A slider moved with keys: once the key is let go, act as if a finger lifted (sample sound, save).
-        if (sliderMoved && !Input.GetKey (KeyCode.LeftArrow) && !Input.GetKey (KeyCode.RightArrow)) {
+        if (sliderMoved && !Controls.Hold (KeyCode.LeftArrow) && !Controls.Hold (KeyCode.RightArrow)) {
             sliderMoved = false;
             if (es.currentSelectedGameObject != null)
                 ExecuteEvents.Execute (es.currentSelectedGameObject, new PointerEventData (es), ExecuteEvents.pointerUpHandler);
@@ -111,11 +128,12 @@ public class KeyNav : MonoBehaviour
     // Arrow keys (the D-pad on a remote), repeating while held.
     Vector2Int Direction () {
         Vector2Int d = Vector2Int.zero;
-        if (Input.GetKey (KeyCode.UpArrow)) d = Vector2Int.up;
-        else if (Input.GetKey (KeyCode.DownArrow)) d = Vector2Int.down;
-        else if (Input.GetKey (KeyCode.LeftArrow)) d = Vector2Int.left;
-        else if (Input.GetKey (KeyCode.RightArrow)) d = Vector2Int.right;
-        if (d == Vector2Int.zero) { heldDir = d; return d; }
+        if (Controls.Hold (KeyCode.UpArrow)) d = Vector2Int.up;
+        else if (Controls.Hold (KeyCode.DownArrow)) d = Vector2Int.down;
+        else if (Controls.Hold (KeyCode.LeftArrow)) d = Vector2Int.left;
+        else if (Controls.Hold (KeyCode.RightArrow)) d = Vector2Int.right;
+        if (d == Vector2Int.zero) waitForRelease = false;
+        if (d == Vector2Int.zero || waitForRelease) { heldDir = Vector2Int.zero; return Vector2Int.zero; }
         float now = Time.unscaledTime;
         if (d != heldDir) { heldDir = d; nextMove = now + FirstRepeat; return d; }
         if (now >= nextMove) { nextMove = now + NextRepeat; return d; }
