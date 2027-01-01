@@ -1,0 +1,3 @@
+#!/bin/sh
+# Leaderboard admin on the server: qub3d-scores list | recent | delete ID | restore ID | rejected
+exec sudo -u qub3d-scores QUB3D_BLOCKED=/opt/qub3d-scores/BlockedNames.txt /usr/bin/python3 /opt/qub3d-scores/qub3d_scores.py "$@"

@@ -1,0 +1,75 @@
+# Names the leaderboards refuse, read by the game (NameFilter.cs) and the score server
+# (Web/scores/qub3d_scores.py). Names are up to 5 of A-Z, 0-9 and space. Before checking, spaces
+# are removed, then the name is checked twice: with look-alike digits read as letters (0 O, 1 I,
+# 3 E, 4 A, 5 S, 7 T, 8 B), and with the digits left out (F4CK reads FCK).
+# "part WORD": refused anywhere in the name. "whole WORD": refused only as the whole name, for
+# short words that turn up inside harmless ones (GRAPE, CLASS ...).
+part FUCK
+part FUK
+part FCK
+part SHIT
+part CUNT
+part COCK
+part DICK
+part TWAT
+part PISS
+part SLUT
+part WHORE
+part WANK
+part JIZZ
+part PENIS
+part VAGIN
+part PUSSY
+part BITCH
+part BOLLO
+part NIGG
+part NIGA
+part NIGER
+part FAGG
+part RETAR
+part NAZI
+part HITLR
+part HITLE
+part KKK
+part TITS
+part BOOB
+part DILDO
+part PORN
+part CUMS
+part ARSE
+part SPERM
+part RAPIS
+part PAEDO
+part PEDO
+part SPAZ
+part SPAST
+part PRICK
+part KNOB
+part WNKR
+part CLIT
+part NONCE
+whole SEX
+whole SEXY
+whole ASS
+whole ASSES
+whole ASSH
+whole FAG
+whole FAGS
+whole CUM
+whole RAPE
+whole RAPED
+whole TIT
+whole ANUS
+whole ANAL
+whole POO
+whole POOP
+whole COON
+whole SPIC
+whole CHINK
+whole KIKE
+whole GOOK
+whole HOMO
+whole DYKE
+whole SMEG
+whole BUM
+whole BUMS

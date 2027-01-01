@@ -10,6 +10,9 @@ public class NameEntry : MonoBehaviour
 
     int[] letters;
     Text[] slots;
+    Text rankText;                                  // "RANK n", or "TRY ANOTHER NAME" for a refused name
+    string rankLine;
+    static readonly Color RankColour = new Color (1, 1, 1, 0.7f), RefusedColour = new Color (1f, 0.55f, 0.5f);
     Action<string> done;
 
     public static void Show (Canvas canvas, Font font, int rank, string start, Action<string> onDone) {
@@ -47,7 +50,9 @@ public class NameEntry : MonoBehaviour
         box.type = Image.Type.Sliced;
         box.raycastTarget = true;
         UiKit.Label (box.transform, "Title", "NEW HIGHSCORE", font, 34, new Vector2 (0, 185), new Vector2 (420, 50));
-        UiKit.Label (box.transform, "Rank", "RANK " + rank, font, 26, new Vector2 (0, 145), new Vector2 (420, 40)).color = new Color (1, 1, 1, 0.7f);
+        rankLine = "RANK " + rank;
+        rankText = UiKit.Label (box.transform, "Rank", rankLine, font, 26, new Vector2 (0, 145), new Vector2 (420, 40));
+        rankText.color = RankColour;
 
         int n = Leaderboard.NameLength;
         letters = new int[n];
@@ -71,6 +76,7 @@ public class NameEntry : MonoBehaviour
     void Step (int i, int dir) {
         GameAudio.Click ();
         letters [i] = (letters [i] + dir + Chars.Length) % Chars.Length;
+        if (rankText != null) { rankText.text = rankLine; rankText.color = RankColour; }
         Refresh ();
     }
 
@@ -86,6 +92,7 @@ public class NameEntry : MonoBehaviour
         var sb = new System.Text.StringBuilder ();
         foreach (int l in letters) sb.Append (Chars [l]);
         string name = sb.ToString ().Trim ();
+        if (!NameFilter.Allowed (name)) { rankText.text = "TRY ANOTHER NAME"; rankText.color = RefusedColour; return; }
         if (name.Length == 0) name = "-----";
         Leaderboard.LastName = sb.ToString ();
         Destroy (gameObject);

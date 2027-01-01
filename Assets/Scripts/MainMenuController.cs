@@ -13,8 +13,10 @@ public class MainMenuController : MonoBehaviour {
 	private bool inSettings=false,inHighscore=false;
 	GameObject modePanel;                 // Play -> Arcade / Practice (+ practice colours & speed), built in code
 	ControlsPage controlsPage;            // Settings -> Controls (key binding), built in code
-	Text arcadeTab, practiceTab;          // highscore panel tabs, built in code
-	bool showingPracticeBoard = false;
+	Text arcadeTab, practiceTab, globalTab;   // highscore panel tabs, built in code
+	Text boardStatus;                     // over the global board: loading, offline, empty
+	enum Board { Arcade, Practice, Global }
+	Board board = Board.Arcade;
 
 	AudioSource aud,bkAud;
 	GameController gameControllerScript; 
@@ -49,6 +51,7 @@ public class MainMenuController : MonoBehaviour {
 			vibrationEnabled.text="OFF";
 		}
 		Leaderboard.ClearOldTables ();
+		GlobalScores.Flush ();                 // scores from games finished offline
 		BuildModePanel ();
 		BuildControls ();
 		BuildHighscoreRows ();
@@ -288,17 +291,47 @@ public class MainMenuController : MonoBehaviour {
 	}
 
 	void HighScoreDisplay(){
-		for (int i = 1; i <= Leaderboard.Size; i++) {
-			int sc = Leaderboard.Score (showingPracticeBoard, i);
-			HighscoreRow r = rows [i - 1];
-			r.name.text = sc > 0 ? Leaderboard.Name (showingPracticeBoard, i) : "";
-			r.score.text = sc > 0 ? sc.ToString () : "0";
-			r.detail.text = sc > 0 ? Leaderboard.Detail (showingPracticeBoard, i) : "";
+		if (board == Board.Global) {
+			ShowGlobal ();
+			GlobalScores.Fetch (() => { if (board == Board.Global) ShowGlobal (); });
+		} else {
+			bool practice = board == Board.Practice;
+			for (int i = 1; i <= Leaderboard.Size; i++) {
+				int sc = Leaderboard.Score (practice, i);
+				SetRow (i - 1, sc > 0 ? Leaderboard.Name (practice, i) : "", sc > 0 ? sc.ToString () : "0",
+				        sc > 0 ? Leaderboard.Detail (practice, i) : "");
+			}
+			if (boardStatus != null) boardStatus.text = "";
 		}
 		if (arcadeTab != null) {
-			arcadeTab.color = showingPracticeBoard ? TabOff : Color.white;
-			practiceTab.color = showingPracticeBoard ? Color.white : TabOff;
+			arcadeTab.color = board == Board.Arcade ? Color.white : TabOff;
+			practiceTab.color = board == Board.Practice ? Color.white : TabOff;
+			globalTab.color = board == Board.Global ? Color.white : TabOff;
 		}
+	}
+
+	// The online board: each name's best arcade score. The last copy fetched shows while a new one
+	// loads, or when there's no network.
+	void ShowGlobal () {
+		var list = GlobalScores.Entries ?? new System.Collections.Generic.List<GlobalScores.Entry> ();
+		for (int i = 0; i < rows.Length; i++) {
+			if (i < list.Count) SetRow (i, list [i].name, list [i].score.ToString (), "LV " + list [i].level);
+			else SetRow (i, "", list.Count == 0 ? "" : "0", "");
+		}
+		string status = "";
+		if (GlobalScores.Status == GlobalScores.State.Loading && list.Count == 0) status = "LOADING";
+		else if (GlobalScores.Status == GlobalScores.State.Offline) status = list.Count == 0 ? "OFFLINE" : "OFFLINE: LAST SEEN";
+		else if (list.Count == 0 && GlobalScores.Status == GlobalScores.State.Ready) status = "NO SCORES YET";
+		boardStatus.text = status;
+		// In the middle of an empty table, or just under a full one.
+		RectTransform st = (RectTransform)boardStatus.transform;
+		st.anchoredPosition = new Vector2 (0, list.Count == 0 ? RowY (4) : RowY (Leaderboard.Size - 1) - 32f);
+	}
+
+	void SetRow (int i, string name, string score, string detail) {
+		rows [i].name.text = name;
+		rows [i].score.text = score;
+		rows [i].detail.text = detail;
 	}
 
 	// ---------------------------------------------------------------- UI built in code
@@ -470,9 +503,13 @@ public class MainMenuController : MonoBehaviour {
 	// ARCADE / PRACTICE tabs under the highscore list, cloned from a list entry.
 	void BuildHighscoreTabs () {
 		Text template = highScoreTxt [highScoreTxt.Length - 1];
-		arcadeTab = MakeTab (template, "ARCADE", -105f, false);
-		practiceTab = MakeTab (template, "PRACTICE", 105f, true);
-		foreach (Text tab in new[] { arcadeTab, practiceTab }) {
+		arcadeTab = MakeTab (template, "ARCADE", -150f, Board.Arcade);
+		practiceTab = MakeTab (template, "PRACTICE", 0f, Board.Practice);
+		globalTab = MakeTab (template, "GLOBAL", 150f, Board.Global);
+		boardStatus = UiKit.Label (highscorePanel.transform, "Board Status", "", template.font, 24,
+		                           new Vector2 (0, RowY (Leaderboard.Size - 1) - 30f), new Vector2 (400, 36));
+		boardStatus.color = new Color (1f, 1f, 1f, 0.6f);
+		foreach (Text tab in new[] { arcadeTab, practiceTab, globalTab }) {
 			RectTransform rt = (RectTransform)tab.transform;
 			rt.anchoredPosition = new Vector2 (rt.anchoredPosition.x, RowY (Leaderboard.Size - 1) - 75f);
 		}
@@ -575,24 +612,27 @@ public class MainMenuController : MonoBehaviour {
 		return "";
 	}
 
-	Text MakeTab (Text template, string label, float x, bool practice) {
+	Text MakeTab (Text template, string label, float x, Board which) {
 		GameObject go = Instantiate (template.gameObject, template.transform.parent);
 		go.name = label + " Tab";
 		go.SetActive (true);                         // the template row is hidden behind the new table
 		RectTransform rt = (RectTransform)go.transform;
 		RectTransform trt = (RectTransform)template.transform;
-		rt.sizeDelta = new Vector2 (200f, trt.sizeDelta.y);
+		rt.sizeDelta = new Vector2 (145f, trt.sizeDelta.y);
 		rt.anchoredPosition = new Vector2 (x, trt.anchoredPosition.y - 80f);
 		Text t = go.GetComponent<Text> ();
 		t.text = label;
 		t.alignment = TextAnchor.MiddleCenter;
 		t.fontSize = Mathf.RoundToInt (template.fontSize * 0.8f);
 		t.resizeTextForBestFit = false;
+		t.horizontalOverflow = HorizontalWrapMode.Overflow;
 		t.raycastTarget = true;
+		// The box (and so the keyboard highlight) hugs the word, so it doesn't cover the tab beside it.
+		rt.sizeDelta = new Vector2 (t.preferredWidth + 12f, trt.sizeDelta.y);
 		Button b = go.AddComponent<Button> ();
 		b.targetGraphic = t;
 		b.transition = Selectable.Transition.None;
-		b.onClick.AddListener (() => { GameAudio.Click (); showingPracticeBoard = practice; HighScoreDisplay (); });
+		b.onClick.AddListener (() => { GameAudio.Click (); board = which; HighScoreDisplay (); });
 		return t;
 	}
 

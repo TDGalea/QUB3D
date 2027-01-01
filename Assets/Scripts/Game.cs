@@ -378,6 +378,9 @@ public partial class Game : MonoBehaviour {   // piece movement lives in GamePie
 
 	[HideInInspector]
 	public int level = 1;                     // arcade level (stays 1 in practice)
+	// For the global leaderboard's sanity checks: seconds played (pauses left out) and pieces dropped in.
+	[HideInInspector] public float playTime;
+	[HideInInspector] public int piecesPlaced;
 	Text levelText;
 	float levelPulseStart = -1f;
 

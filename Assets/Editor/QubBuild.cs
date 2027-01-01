@@ -36,6 +36,7 @@ public static class QubBuild
         PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
         EditorUserBuildSettings.buildAppBundle = false;
+        PlayerSettings.Android.forceInternetPermission = true;   // the global leaderboard
         AppIdentity.Apply();
         MacPlugin();
         InputAxes.Apply();
@@ -56,6 +57,7 @@ public static class QubBuild
         var lighting = Directory.GetFiles("Assets/Scenes", "LightingData.asset", SearchOption.AllDirectories)
                                 .ToDictionary(p => p, File.ReadAllBytes);
         BuildReport report;
+        ScoreKey.Write();
         try
         {
             report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -73,6 +75,7 @@ public static class QubBuild
             PlayerSettings.Android.useCustomKeystore = false;   // don't save the keystore path into ProjectSettings
             PlayerSettings.Android.keystoreName = "";
             PlayerSettings.Android.keyaliasName = "";
+            ScoreKey.Remove();
         }
 
         Debug.Log($"[QubBuild] Result: {report.summary.result}, size {report.summary.totalSize} bytes, errors {report.summary.totalErrors}");
@@ -175,6 +178,7 @@ public static class QubBuild
                                 .Concat(Directory.GetFiles("Assets/Scenes", "ReflectionProbe-*.exr", SearchOption.AllDirectories))
                                 .ToDictionary(p => p, File.ReadAllBytes);
         BuildReport report;
+        ScoreKey.Write();
         try
         {
             report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -182,6 +186,7 @@ public static class QubBuild
         }
         finally
         {
+            ScoreKey.Remove();
             foreach (var kv in lighting)
                 if (!File.ReadAllBytes(kv.Key).SequenceEqual(kv.Value)) File.WriteAllBytes(kv.Key, kv.Value);
         }

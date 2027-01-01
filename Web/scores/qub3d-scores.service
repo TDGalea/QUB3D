@@ -1,0 +1,19 @@
+[Unit]
+Description=QUB3D global leaderboard
+After=network.target
+
+[Service]
+User=qub3d-scores
+Group=qub3d-scores
+ExecStart=/usr/bin/python3 /opt/qub3d-scores/qub3d_scores.py serve
+Environment=QUB3D_BLOCKED=/opt/qub3d-scores/BlockedNames.txt
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/qub3d-scores
+
+[Install]
+WantedBy=multi-user.target

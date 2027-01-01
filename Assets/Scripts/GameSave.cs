@@ -15,6 +15,8 @@ public partial class Game
         public int[] piece;                 // the piece to put back at the top
         public int[] next;                  // the next-piece preview (empty: pick a new one)
         public int power, specials, freeze;
+        public float playTime;              // (version 2 on) for the global leaderboard
+        public int pieces;
     }
 
     public static bool ResumeRequested;     // set by the menu's "Continue previous game?"
@@ -29,6 +31,7 @@ public partial class Game
         if (gameOver || cell == null || cell.Count == 0) return;
         int rows = (int)mapSize.y, cols = (int)mapSize.x;
         var d = new SaveData {
+            version = 2, playTime = playTime, pieces = piecesPlaced,
             speed = practiceSpeed, colours = practiceColours, level = level, score = score,
             rows = rows, cols = cols, cells = new int[rows * cols],
             power = powerSegments, specials = specialsHeld, freeze = freezeRemaining,
@@ -77,6 +80,9 @@ public partial class Game
             for (int c = 0; c < resume.cols; c++) cellData [r, c] = resume.cells [r * resume.cols + c];
         score = resume.score;
         scoreText.text = score.ToString ();
+        // Saves from before version 2 didn't keep these: allow the slowest plausible pace for the score so far.
+        playTime = resume.version >= 2 ? resume.playTime : score / 20f;
+        piecesPlaced = resume.version >= 2 ? resume.pieces : score / 100;
         powerSegments = resume.power;
         specialsHeld = resume.specials;
         freezeRemaining = resume.freeze;

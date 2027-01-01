@@ -190,6 +190,7 @@ public class LevelController : MonoBehaviour {
 		Text style = highscoreText.GetComponent<Text> ();
 		NameEntry.Show (gameOverPanel.GetComponentInParent<Canvas> ().rootCanvas, style.font, rank, Leaderboard.LastName, name => {
 			Leaderboard.Submit (practice, currentGameScore, name, detail);
+			if (!practice) GlobalScores.Submit (name, currentGameScore, gameScript.level, gameScript.playTime, gameScript.piecesPlaced);
 			if (rank == 1) {
 				highscoreText.gameObject.SetActive (true);
 				Instantiate (glitter, transform.position, Quaternion.identity);

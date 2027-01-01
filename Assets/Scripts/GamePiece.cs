@@ -87,6 +87,7 @@ public partial class Game {
 
 		BuildPieceView ();
 		pieceActive = true;
+		piecesPlaced++;
 		controlEnabled = true;
 		ScheduleFall ();
 	}
@@ -305,6 +306,7 @@ public partial class Game {
 	}
 
 	void Update () {
+		if (!gameOver) playTime += Time.deltaTime;      // nothing while paused (time scale 0)
 		UpdateLevelPulse ();
 		UpdateColourPick ();
 		UpdatePieceAnimation ();

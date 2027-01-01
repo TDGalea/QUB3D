@@ -8,8 +8,8 @@ public static class AppIdentity {
     public const string Company = "TDGalea";
     public const string Product = "QUB3D";
     public const string PackageId = "uk.co.tdgalea.qub3d";
-    public const string Version = "1.2";      // shown to players
-    public const int VersionCode = 3;         // must go up by at least 1 for every release
+    public const string Version = "1.3";      // shown to players
+    public const int VersionCode = 4;         // must go up by at least 1 for every release
 
     public static void Apply () {
         Debug.Log ("[AppIdentity] was: " + PlayerSettings.companyName + " / " + PlayerSettings.productName + " / " +
