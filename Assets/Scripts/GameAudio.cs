@@ -8,7 +8,8 @@ using UnityEngine;
 public class GameAudio : MonoBehaviour
 {
     public const float CrossfadeTime = 2.5f;   // seconds, menu <-> gameplay
-    public const float LandPitch = 0.9f;
+    // Landing is Cube Move Down at 0.9x speed, as its own file (Cube Land.wav): browsers don't apply
+    // AudioSource.pitch reliably, so the web version barely slowed it.
 
     // Per-sound volume trims, measured (peak momentary loudness) against Cube Move Down:
     // Horis is +3.6 dB louder, Cube Destroy +5.1 dB, 2x2 Destroy +8.6 dB; these bring them level with it.
@@ -224,7 +225,7 @@ public class GameAudio : MonoBehaviour
         s.volume = MoveHorizVolume * SoundLevel;
         s.Play ();
     }
-    public static void Land () { PlaySfx (Bank.cubeMoveDown, LandPitch, MoveDownVolume); }
+    public static void Land () { PlaySfx (Bank.cubeLand != null ? Bank.cubeLand : Bank.cubeMoveDown, 1f, MoveDownVolume); }
     public static void CubeDestroyed () { PlaySfx (Bank.cubeDestroy, 1f, CubeDestroyVolume); }
     public static void Destroy2x2 () { PlaySfx (Bank.destroy2x2, 1f, Destroy2x2Volume); }
     public static void GameEnd () { PlaySfx (Bank.gameEnd, 1f, GameEndVolume); }

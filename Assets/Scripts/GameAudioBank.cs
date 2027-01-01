@@ -11,6 +11,7 @@ public class GameAudioBank : ScriptableObject
     [Header("Gameplay")]
     public AudioClip cubeDestroy;
     public AudioClip cubeMoveDown;
+    public AudioClip cubeLand;
     public AudioClip cubeMoveHoriz;
     public AudioClip gameEnd;
 

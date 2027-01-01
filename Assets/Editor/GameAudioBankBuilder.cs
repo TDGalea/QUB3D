@@ -27,6 +27,7 @@ public static class GameAudioBankBuilder
         bank.gameplayMusic = Load(Music + "Gameplay Music.wav", ref ok);
         bank.cubeDestroy   = Load(Sfx + "Cube Destroy.wav", ref ok);
         bank.cubeMoveDown  = Load(Sfx + "Cube Move Down.wav", ref ok);
+        bank.cubeLand      = Load(Sfx + "Cube Land.wav", ref ok);      // Cube Move Down slowed to 0.9x
         bank.cubeMoveHoriz = Load(Sfx + "Cube Move Horis.wav", ref ok);
         bank.gameEnd       = Load(Sfx + "Game End.wav", ref ok);
         bank.destroy2x2    = Load(Sfx + "2x2 Destroy.wav", ref ok);
