@@ -77,6 +77,7 @@ While I'm sure Claude could've done it without, it surely would have taken a lot
   - Green: Clear middle three columns.  
   - Blue: Clear all blocks of a selected colour.  
   - Yellow: Pause automatic falling for four blocks.  
+  - Pink: Clear the entire board. Needs all three power blocks full, and uses all of them.  
 - **Save and continue:**  
   Leave a game at any point and pick it up again next time.  
 - **Sound and vibration:**  

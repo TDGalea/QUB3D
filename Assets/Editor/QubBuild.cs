@@ -178,11 +178,15 @@ public static class QubBuild
                                 .Concat(Directory.GetFiles("Assets/Scenes", "ReflectionProbe-*.exr", SearchOption.AllDirectories))
                                 .ToDictionary(p => p, File.ReadAllBytes);
         BuildReport report;
-        ScoreKey.Write();
+        // QUB3D_DEBUG=1: a test build that reads testing options from the page address (web), and
+        // never gets the score key, so it can't post to the global board.
+        bool debug = Environment.GetEnvironmentVariable("QUB3D_DEBUG") == "1";
+        if (!debug) ScoreKey.Write();
         try
         {
             report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
-                { scenes = scenes, locationPathName = output, target = target, options = BuildOptions.None });
+                { scenes = scenes, locationPathName = output, target = target, options = BuildOptions.None,
+                  extraScriptingDefines = debug ? new[] { "QUB_DEBUG" } : null });
         }
         finally
         {

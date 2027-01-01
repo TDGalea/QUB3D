@@ -6,15 +6,17 @@ using System.Collections.Generic;
 //
 // POWER is three blocks of four sections, one block per special that can be held. Each 2x2 square
 // cleared fills one section; a full block is a held special (it glows) until spent. With all three
-// full, further 2x2s add nothing. Any held special can be spent on any of the four abilities:
+// full, further 2x2s add nothing. Any held special can be spent on any of the first four abilities:
 //   Red    - clear the bottom 3 rows
 //   Green  - clear the middle columns
 //   Blue   - tap a cube to remove every cube of that colour
 //   Yellow - stop automatic dropping for the current piece and the next 3
+// and all three together on the fifth:
+//   Pink   - clear the whole board (the falling piece stays)
 // Cubes removed by a special score nothing, but anything that clears after the stack settles scores as usual.
 public partial class Game
 {
-    public enum Special { Rows, Columns, Colour, Freeze }
+    public enum Special { Rows, Columns, Colour, Freeze, Wipe }
 
     public const int PowerSegments = 4, MaxSpecials = 3;
     public const int RowsCleared = 3;                    // red
@@ -47,6 +49,16 @@ public partial class Game
 
     void RefreshHud () { if (hud != null) hud.Refresh (); }
 
+    // The stack has reached the top three rows: the HUD pulses the usable specials as a reminder.
+    public const int DangerRows = 3;
+    public bool StackHigh {
+        get {
+            for (int r = Mathf.Max (0, (int)mapSize.y - DangerRows); r < (int)mapSize.y; r++)
+                for (int c = 0; c < (int)mapSize.x; c++) if (cellData [r, c] != 0) return true;
+            return false;
+        }
+    }
+
     public Color ColourOf (int data) { return CubeColour (data); }
 
     // Screen-space y of the board's lowest visible edge (front edge of the bottom row).
@@ -61,31 +73,57 @@ public partial class Game
         return lowest;
     }
 
-    // Testing aid: `adb shell am start -n com.CobraGames.QUB/com.unity3d.player.UnityPlayerActivity --ei debugSpecials 3`
-    // starts every game holding that many specials. Normal launches never set it.
+    // Testing aid: `adb shell am start -n uk.co.tdgalea.qub3d/com.unity3d.player.UnityPlayerActivity --ei debugSpecials 3`
+    // starts every game holding that many specials. Normal launches never set it. A web build made
+    // with QUB3D_DEBUG=1 reads the same options from the address: index.html?debugSpecials=3&debugFill=6
     void ApplyDebugSpecials () {
-#if UNITY_ANDROID && !UNITY_EDITOR
         try {
-            using (var player = new AndroidJavaClass ("com.unity3d.player.UnityPlayer"))
-            using (var activity = player.GetStatic<AndroidJavaObject> ("currentActivity"))
-            using (var intent = activity.Call<AndroidJavaObject> ("getIntent")) {
-                int n = intent.Call<int> ("getIntExtra", "debugSpecials", 0);
-                if (n > 0) specialsHeld = Mathf.Min (n, MaxSpecials);
-                int p = intent.Call<int> ("getIntExtra", "debugPower", 0);   // part-filled sections, e.g. --ei debugPower 2
-                if (p > 0 && specialsHeld < MaxSpecials) powerSegments = Mathf.Min (p, PowerSegments - 1);
-                int sc = intent.Call<int> ("getIntExtra", "debugScore", 0);   // start with points, e.g. to test name entry
-                if (sc > 0) AddScore (sc);
-                if (intent.Call<bool> ("hasExtra", "debugFx"))      // star level, see FxQuality.Debug
-                    FxQuality.Debug (intent.Call<int> ("getIntExtra", "debugFx", 0));
-                int f = intent.Call<int> ("getIntExtra", "debugFill", 0);   // pre-filled rows, no same colours touching
-                for (int m = 0; m < Mathf.Min (f, (int)mapSize.y - 2); m++)
-                    for (int c = 0; c < (int)mapSize.x; c++)
-                        cellData [m, c] = 1 + (m + c) % 3;
-                RefreshHud ();
-            }
+            int n = DebugArg ("debugSpecials");
+            if (n > 0) specialsHeld = Mathf.Min (n, MaxSpecials);
+            int p = DebugArg ("debugPower");            // part-filled sections, e.g. debugPower 2
+            if (p > 0 && specialsHeld < MaxSpecials) powerSegments = Mathf.Min (p, PowerSegments - 1);
+            int sc = DebugArg ("debugScore");            // start with points, e.g. to test name entry
+            if (sc > 0) AddScore (sc);
+            if (HasDebugArg ("debugFx"))                 // star level, see FxQuality.Debug
+                FxQuality.Debug (DebugArg ("debugFx"));
+            int f = DebugArg ("debugFill");              // pre-filled rows, no same colours touching
+            for (int m = 0; m < Mathf.Min (f, (int)mapSize.y - 2); m++)
+                for (int c = 0; c < (int)mapSize.x; c++)
+                    cellData [m, c] = 1 + (m + c) % 3;
+            RefreshHud ();
         } catch (System.Exception) { }
-#endif
     }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+    static bool HasDebugArg (string name) {
+        using (var player = new AndroidJavaClass ("com.unity3d.player.UnityPlayer"))
+        using (var activity = player.GetStatic<AndroidJavaObject> ("currentActivity"))
+        using (var intent = activity.Call<AndroidJavaObject> ("getIntent"))
+            return intent.Call<bool> ("hasExtra", name);
+    }
+    static int DebugArg (string name) {
+        using (var player = new AndroidJavaClass ("com.unity3d.player.UnityPlayer"))
+        using (var activity = player.GetStatic<AndroidJavaObject> ("currentActivity"))
+        using (var intent = activity.Call<AndroidJavaObject> ("getIntent"))
+            return intent.Call<int> ("getIntExtra", name, 0);
+    }
+#elif UNITY_WEBGL && QUB_DEBUG && !UNITY_EDITOR
+    static string QueryValue (string name) {
+        string url = Application.absoluteURL;
+        int q = url.IndexOf ('?');
+        if (q < 0) return null;
+        foreach (string pair in url.Substring (q + 1).Split ('&', '#')) {
+            int e = pair.IndexOf ('=');
+            if ((e < 0 ? pair : pair.Substring (0, e)) == name) return e < 0 ? "" : pair.Substring (e + 1);
+        }
+        return null;
+    }
+    static bool HasDebugArg (string name) { return QueryValue (name) != null; }
+    static int DebugArg (string name) { int v; return int.TryParse (QueryValue (name), out v) ? v : 0; }
+#else
+    static bool HasDebugArg (string name) { return false; }
+    static int DebugArg (string name) { return 0; }
+#endif
 
     // ---------------------------------------------------------------- automatic drop (yellow)
 
@@ -104,13 +142,18 @@ public partial class Game
         get { return specialsHeld > 0 && pieceActive && controlEnabled && !gameOver && !specialRunning && Time.timeScale > 0; }
     }
 
+    // Pink takes every block of power, so it needs all of them full.
+    public static int Cost (Special s) { return s == Special.Wipe ? MaxSpecials : 1; }
+    public bool Affordable (Special s) { return specialsHeld >= Cost (s); }
+
     public void UseSpecial (Special s) {
         if (s == Special.Colour && pickingColour) { CancelColourPick (); return; }   // tap blue again to back out
-        if (!CanUseSpecial) return;
+        if (!CanUseSpecial || !Affordable (s)) return;
         switch (s) {
         case Special.Rows:    StartCoroutine (RunClear (RowCells ())); break;
         case Special.Columns: StartCoroutine (RunClear (ColumnCells ())); break;
         case Special.Colour:  BeginColourPick (); break;
+        case Special.Wipe:    StartCoroutine (RunClear (BoardCells (), Cost (s))); break;
         case Special.Freeze:
             if (freezeRemaining > 0) return;              // already frozen: keep it for later
             Spend ();
@@ -121,8 +164,8 @@ public partial class Game
         RefreshHud ();
     }
 
-    void Spend () {
-        specialsHeld--;                                  // any part-filled progress moves down into the freed block
+    void Spend (int blocks = 1) {
+        specialsHeld = Mathf.Max (0, specialsHeld - blocks);   // any part-filled progress moves down into the freed block
         GameAudio.UsePowerup ();
     }
 
@@ -137,6 +180,13 @@ public partial class Game
         int first = ((int)mapSize.x - ColumnsCleared) / 2;
         var waves = new List<List<Vector2Int>> ();
         for (int r = 0; r < (int)mapSize.y; r++) waves.Add (OccupiedInRow (r, first, first + ColumnsCleared - 1));
+        return waves;
+    }
+
+    // Pink: every row, bottom first.
+    List<List<Vector2Int>> BoardCells () {
+        var waves = new List<List<Vector2Int>> ();
+        for (int r = 0; r < (int)mapSize.y; r++) waves.Add (OccupiedInRow (r, 0, (int)mapSize.x - 1));
         return waves;
     }
 
@@ -156,10 +206,10 @@ public partial class Game
         return row;
     }
 
-    // Pauses the piece, blows the cells away a row at a time, lets the stack settle (clearing any
+    // Pauses the piece, blows the cells away a cube at a time, lets the stack settle (clearing any
     // clusters that form, scored as usual), then hands control back.
-    IEnumerator RunClear (List<List<Vector2Int>> waves) {
-        Spend ();
+    IEnumerator RunClear (List<List<Vector2Int>> waves, int cost = 1) {
+        Spend (cost);
         specialRunning = true;
         controlEnabled = false;
         CancelInvoke ("FallDown");

@@ -191,6 +191,7 @@ public class SwipeControls : MonoBehaviour
     static readonly (GameAction key, Game.Special special)[] SpecialKeys = {
         (GameAction.Rows, Game.Special.Rows), (GameAction.Columns, Game.Special.Columns),
         (GameAction.Colour, Game.Special.Colour), (GameAction.Freeze, Game.Special.Freeze),
+        (GameAction.Wipe, Game.Special.Wipe),
     };
 
     void HandleKeyboard()

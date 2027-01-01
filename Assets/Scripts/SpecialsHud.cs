@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// The POWER blocks (one per special that can be held, four sections each) and the four special
+// The POWER blocks (one per special that can be held, four sections each) and the five special
 // buttons: along the bottom of the screen in portrait; in widescreen the power bar sits in the column
 // left of the board and the specials stack in the column to its right.
 // Built in code (icons are drawn procedurally) so the scenes don't need editing.
@@ -17,13 +17,17 @@ public class SpecialsHud : MonoBehaviour
     Text hintText, freezeText;
     Button[] buttons;
     Image[] icons;
+    Image[] iconGlows;            // behind each special, pulsing in its colour when the stack is high
+    float reminder;               // 0..1, fades the reminder glow in and out
     float flashStart = -1f;
     int flashBlock = -1;
     static Sprite glowSprite;
     static readonly Color GlowTint = new Color (1f, 0.92f, 0.65f);   // warm white, like the original 2x2 glow
 
-    static readonly Game.Special[] Order = { Game.Special.Rows, Game.Special.Columns, Game.Special.Colour, Game.Special.Freeze };
-    static readonly int[] IconColour = { 3, 2, 1, 4 };   // red, green, blue, yellow cube colours
+    static readonly Game.Special[] Order = { Game.Special.Rows, Game.Special.Columns, Game.Special.Colour, Game.Special.Freeze, Game.Special.Wipe };
+    static readonly int[] IconColour = { 3, 2, 1, 4, 6 };   // red, green, blue, yellow, pink cube colours
+    const int RedColour = 3, GreenColour = 2;
+    static float Mid { get { return (Order.Length - 1) * 0.5f; } }   // the middle button's place in the row
 
     public static SpecialsHud Create (Game game, Text style) {
         Canvas canvas = style.canvas.rootCanvas;
@@ -48,9 +52,9 @@ public class SpecialsHud : MonoBehaviour
         // Sizes scale with W, the screen width in portrait. Widescreen scales the canvas to 800 high,
         // and each side column is a little narrower than a portrait screen.
         float W = builtW = ScreenShape.Wide ? WideWidth : PortraitWidth (canvasRect);
-        iconStep = W * 0.215f;
+        iconStep = W * 0.19f;
 
-        float icon = W * 0.17f, step = W * 0.215f;
+        float icon = W * 0.155f, step = iconStep;   // five across the narrowest portrait screen
         int fontSize = Mathf.Max (12, Mathf.RoundToInt (style.fontSize * 0.5f));
 
         barRow = Row ("Power Row");
@@ -95,15 +99,27 @@ public class SpecialsHud : MonoBehaviour
             }
         }
 
-        // Four special buttons
+        // The special buttons, each with a glow behind it (made first so it draws underneath)
         buttons = new Button[Order.Length];
         icons = new Image[Order.Length];
+        iconGlows = new Image[Order.Length];
+        for (int i = 0; i < Order.Length; i++) {
+            var g = new GameObject (Order [i] + " Reminder", typeof (RectTransform), typeof (Image));
+            g.transform.SetParent (iconRow, false);
+            ((RectTransform)g.transform).sizeDelta = new Vector2 (icon + W * 0.085f, icon + W * 0.085f);
+            iconGlows [i] = g.GetComponent<Image> ();
+            iconGlows [i].sprite = GlowSprite ();
+            iconGlows [i].type = Image.Type.Sliced;
+            iconGlows [i].pixelsPerUnitMultiplier = 26f / (W * 0.05f);
+            iconGlows [i].raycastTarget = false;
+            iconGlows [i].enabled = false;
+        }
         for (int i = 0; i < Order.Length; i++) {
             var b = new GameObject (Order [i] + " Special", typeof (RectTransform), typeof (Image), typeof (Button));
             b.transform.SetParent (iconRow, false);
             var rt = (RectTransform)b.transform;
             rt.sizeDelta = new Vector2 (icon, icon);
-            rt.anchoredPosition = new Vector2 ((i - 1.5f) * step, 0);
+            rt.anchoredPosition = new Vector2 ((i - Mid) * step, 0);
             icons [i] = b.GetComponent<Image> ();
             icons [i].sprite = IconSprite (Order [i], game.ColourOf (IconColour [i]));
             buttons [i] = b.GetComponent<Button> ();
@@ -154,10 +170,9 @@ public class SpecialsHud : MonoBehaviour
                 sections [b, i].color = i < filled ? new Color (GlowTint.r, GlowTint.g, GlowTint.b, 0.95f) : new Color (1f, 1f, 1f, 0.13f);
             glows [b].enabled = full;
         }
-        bool usable = game.specialsHeld > 0;
         for (int i = 0; i < icons.Length; i++) {
             bool active = (Order [i] == Game.Special.Freeze && game.freezeRemaining > 0) || (Order [i] == Game.Special.Colour && game.pickingColour);
-            icons [i].color = new Color (1f, 1f, 1f, usable || active ? 1f : 0.3f);
+            icons [i].color = new Color (1f, 1f, 1f, game.Affordable (Order [i]) || active ? 1f : 0.3f);
         }
         freezeText.text = game.freezeRemaining > 0 ? game.freezeRemaining.ToString () : "";
     }
@@ -198,13 +213,13 @@ public class SpecialsHud : MonoBehaviour
             blocksCentred = wide;
         }
         for (int i = 0; i < buttons.Length; i++)
-            ((RectTransform)buttons [i].transform).anchoredPosition = wide ? new Vector2 (0, -(i - 1.5f) * iconStep * 1.15f) : new Vector2 ((i - 1.5f) * iconStep, 0);
+            ((RectTransform)buttons [i].transform).anchoredPosition = wide ? new Vector2 (0, -(i - Mid) * iconStep * 1.15f) : new Vector2 ((i - Mid) * iconStep, 0);
         if (wide) {
             game.SideColumns (out float left, out float right);
             barRow.position = new Vector3 (left, Screen.height * 0.3f, 0);         // overlay canvas: pixels
             iconRow.position = new Vector3 (right, Screen.height * 0.47f, 0);
             hintText.transform.SetParent (iconRow, false);
-            ((RectTransform)hintText.transform).anchoredPosition = new Vector2 (0, iconStep * 2.6f);
+            ((RectTransform)hintText.transform).anchoredPosition = new Vector2 (0, iconStep * 1.15f * (Mid + 0.9f));
         } else {
             float boardBottom = game.BoardBottomScreenY ();
             float gap = Mathf.Max (boardBottom, Screen.height * 0.12f);
@@ -252,6 +267,18 @@ public class SpecialsHud : MonoBehaviour
             blocks [flashBlock].localScale = Vector3.one * (t >= 1f ? 1f : 1f + 0.35f * Mathf.Sin (t * Mathf.PI));
             if (t >= 1f) flashStart = -1f;
         }
+        // Stack in the top rows: usable specials glow their colour in a slow pulse, as a reminder.
+        bool remind = game.StackHigh && game.CanUseSpecial;
+        reminder = Mathf.MoveTowards (reminder, remind ? 1f : 0f, Time.unscaledDeltaTime * 2f);
+        float wave = 0.5f + 0.5f * Mathf.Sin (Time.unscaledTime * 3f);
+        for (int i = 0; i < iconGlows.Length; i++) {
+            float a = game.Affordable (Order [i]) ? reminder * (0.15f + 0.3f * wave) : 0f;
+            iconGlows [i].enabled = a > 0.01f;
+            if (!iconGlows [i].enabled) continue;
+            Color c = game.ColourOf (IconColour [i]); c.a = a;
+            iconGlows [i].color = c;
+            ((RectTransform)iconGlows [i].transform).anchoredPosition = ((RectTransform)buttons [i].transform).anchoredPosition;
+        }
         if (hintText.text != "") hintText.color = new Color (1f, 1f, 1f, 0.6f + 0.4f * Mathf.Sin (Time.time * 5f));
     }
 
@@ -278,7 +305,10 @@ public class SpecialsHud : MonoBehaviour
     // Drawn with the shared UiIcons art (rounded box, bright outline, dark fill) in the cube colour.
 
     Sprite IconSprite (Game.Special s, Color colour) {
-        return UiIcons.Draw (p => Glyph (s, p), colour, s == Game.Special.Colour ? (System.Func<Vector2, Color>)PaletteAt : null, true);
+        System.Func<Vector2, Color> glyphColour = null;
+        if (s == Game.Special.Colour) glyphColour = PaletteAt;
+        else if (s == Game.Special.Wipe) glyphColour = CrossColour;
+        return UiIcons.Draw (p => Glyph (s, p), colour, glyphColour, true);
     }
 
     static float Box (Vector2 p, float x0, float y0, float x1, float y1) { return UiIcons.Box (p, x0, y0, x1, y1); }
@@ -304,8 +334,33 @@ public class SpecialsHud : MonoBehaviour
             float half = 4f + dy / 34f * 24f;
             float glass = (dy <= 34f) ? Mathf.Clamp01 (half - Mathf.Abs (p.x - 64f) + 0.5f) : 0f;
             return Mathf.Max (caps, glass);
+        case Game.Special.Wipe:      // red's three rows across green's three columns
+            return Mathf.Max (WipeRows (p), WipeColumns (p));
         }
         return 0;
+    }
+
+    static readonly float[] WipeBars = { 36f, 64f, 92f };   // bar centres; thinner than red's and green's, so the crossings read
+    const float WipeHalf = 5f;
+    static float WipeRows (Vector2 p) {
+        float a = 0;
+        foreach (float c in WipeBars) a = Mathf.Max (a, Box (p, 26, c - WipeHalf, 102, c + WipeHalf));
+        return a;
+    }
+    static float WipeColumns (Vector2 p) {
+        float a = 0;
+        foreach (float c in WipeBars) a = Mathf.Max (a, Box (p, c - WipeHalf, 26, c + WipeHalf, 102));
+        return a;
+    }
+
+    // Rows in the red special's red, columns in the green's green, and where they cross, the two
+    // added together as light: yellow.
+    Color CrossColour (Vector2 p) {
+        Color red = game.ColourOf (RedColour), green = game.ColourOf (GreenColour);
+        float r = WipeRows (p), c = WipeColumns (p);
+        if (r > 0.5f && c > 0.5f)
+            return new Color (Mathf.Min (1f, red.r + green.r), Mathf.Min (1f, red.g + green.g), Mathf.Min (1f, red.b + green.b), 1f);
+        return c >= r ? green : red;
     }
 
     Color PaletteAt (Vector2 p) {

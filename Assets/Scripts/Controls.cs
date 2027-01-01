@@ -4,7 +4,7 @@ using UnityEngine;
 // The game's rebindable keys. Each action has two slots (e.g. a keyboard key and a remote button),
 // saved in PlayerPrefs. A binding is a KeyCode, or RemoteBase + n for the remote media keys that
 // only QubActivity (Android) can see.
-public enum GameAction { Left, Right, Down, Pause, Rows, Columns, Colour, Freeze }
+public enum GameAction { Left, Right, Down, Pause, Rows, Columns, Colour, Freeze, Wipe }
 
 public static class Controls
 {
@@ -21,7 +21,7 @@ public static class Controls
 
     public static readonly GameAction[] All = (GameAction[])Enum.GetValues (typeof (GameAction));
     public static readonly string[] ActionNames =
-        { "MOVE LEFT", "MOVE RIGHT", "MOVE DOWN", "PAUSE", "RED SPECIAL", "GREEN SPECIAL", "BLUE SPECIAL", "YELLOW SPECIAL" };
+        { "MOVE LEFT", "MOVE RIGHT", "MOVE DOWN", "PAUSE", "RED SPECIAL", "GREEN SPECIAL", "BLUE SPECIAL", "YELLOW SPECIAL", "PINK SPECIAL" };
 
     static readonly int[,] Defaults = {
         { (int)KeyCode.LeftArrow,  (int)KeyCode.A },
@@ -32,6 +32,7 @@ public static class Controls
         { (int)KeyCode.Alpha2,     PlayPause },
         { (int)KeyCode.Alpha3,     FastForward },
         { (int)KeyCode.Alpha4,     (int)KeyCode.UpArrow },
+        { (int)KeyCode.Alpha5,     None },
     };
 
     // ---------------------------------------------------------------- bindings
