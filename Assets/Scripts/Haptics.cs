@@ -114,6 +114,13 @@ public static class Haptics
             Debug.LogWarning ("[Haptics] " + e.Message);
         }
     }
+#elif UNITY_WEBGL && !UNITY_EDITOR
+    // Android browsers: navigator.vibrate, at full strength (the web has no amplitude).
+    [System.Runtime.InteropServices.DllImport ("__Internal")] static extern int QubWeb_PhoneVibrates ();
+    [System.Runtime.InteropServices.DllImport ("__Internal")] static extern void QubWeb_Vibrate (int ms);
+    static int phone = -1;
+    static bool PhoneVibrates { get { if (phone < 0) phone = QubWeb_PhoneVibrates (); return phone == 1; } }
+    static void Pulse (long ms, int amplitude) { if (PhoneVibrates) QubWeb_Vibrate ((int)ms); }
 #else
     static bool PhoneVibrates { get { return false; } }
     static void Pulse (long ms, int amplitude) { }

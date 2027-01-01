@@ -84,7 +84,7 @@ public class MainMenuController : MonoBehaviour {
 				MainMenuBtn ();
 				inSettings = false;
 				inHighscore = false;
-			} else {
+			} else if (CanQuit) {
 				Exit ();
 			}
 		}
@@ -143,6 +143,13 @@ public class MainMenuController : MonoBehaviour {
 		settingsPanel.SetActive (true);
 		inSettings = true;
 	}
+
+	// A web page can't close itself: there the Exit button goes and Back does nothing on the main menu.
+#if UNITY_WEBGL && !UNITY_EDITOR
+	const bool CanQuit = false;
+#else
+	const bool CanQuit = true;
+#endif
 
 	// Game over sound, fade to black (music fades with it), a moment's silence, then quit.
 	public void Exit(){
@@ -442,8 +449,11 @@ public class MainMenuController : MonoBehaviour {
 			if (back != null) UiSkin.InsetLeft ((RectTransform)back, 14f);
 		}
 
-		string[] column = { "Start Game Button", "HighScore Button", "Settings Button", "Exit Button" };
-		const float size = 110f, step = 135f, top = 120f;
+		string[] column = CanQuit ? new[] { "Start Game Button", "HighScore Button", "Settings Button", "Exit Button" }
+		                          : new[] { "Start Game Button", "HighScore Button", "Settings Button" };
+		if (!CanQuit) mainMenuBtns.transform.Find ("Exit Button").gameObject.SetActive (false);
+		const float size = 110f, step = 135f;
+		float top = CanQuit ? 120f : 120f - step / 2;   // three buttons centred where four were
 		for (int i = 0; i < column.Length; i++) {
 			RectTransform rt = (RectTransform)mainMenuBtns.transform.Find (column [i]);
 			UiSkin.Still (rt.gameObject);

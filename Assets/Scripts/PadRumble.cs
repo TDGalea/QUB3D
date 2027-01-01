@@ -8,6 +8,7 @@ using UnityEngine;
 //  Windows  Xbox (XInput) pads
 //  Linux    pads whose kernel driver does force feedback (Xbox, Stadia, PlayStation ...)
 //  Android  pads that report a vibrator
+//  Web      pads the browser can rumble (Chrome, Edge), through the QubWeb plugin
 // Count is how many there are now, checked every couple of seconds (pads come and go).
 public static class PadRumble
 {
@@ -202,6 +203,12 @@ public static class PadRumble
             }
         }
     }
+
+#elif UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport ("__Internal")] static extern int QubWeb_RumbleCount ();
+    [DllImport ("__Internal")] static extern void QubWeb_Rumble (float strength, float seconds);
+    static int Find () { return QubWeb_RumbleCount (); }
+    static void Rumble (float strength, float seconds) { QubWeb_Rumble (strength, seconds); }
 
 #else
     static int Find () { return 0; }

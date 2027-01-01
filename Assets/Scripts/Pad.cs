@@ -12,6 +12,8 @@ using UnityEngine;
 // Windows per kind of pad) and gives the d-pad and sticks only as axes (read through the axes
 // InputAxes adds to the project), so each pad is translated here; Controls then ignores Unity's own
 // JoystickButtonN keys. On Windows, Xbox pads are read through XInput instead.
+// Web: the browser's Gamepad API, through the QubWeb plugin (Plugins/WebGL); as on Windows / Linux,
+// Unity's own JoystickButtonN keys are ignored.
 public static class Pad
 {
     const int Buttons = 12, Up = 16, Down = 17, Left = 18, Right = 19;
@@ -24,7 +26,7 @@ public static class Pad
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
     // Unity sees none of these pads: nothing reaches its EventSystem either.
     public const bool Native = true, Translates = false;
-#elif (UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX) && !UNITY_EDITOR
+#elif (UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX || UNITY_WEBGL) && !UNITY_EDITOR
     public const bool Native = false, Translates = true;
 #else
     public const bool Native = false, Translates = false;
@@ -35,6 +37,9 @@ public static class Pad
 
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
     [DllImport ("QubMac")] static extern int QubPad_State (out float x, out float y);
+#endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport ("__Internal")] static extern int QubWeb_PadState (out float x, out float y);
 #endif
 
 #if (UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX) && !UNITY_EDITOR
@@ -202,6 +207,13 @@ public static class Pad
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
             float x, y;
             int bits = QubPad_State (out x, out y);
+            stick = Axis (stick, x, Left, Right);
+            stick = Axis (stick, y, Down, Up);
+            now = bits | stick;
+#elif UNITY_WEBGL && !UNITY_EDITOR
+            float x, y;
+            int bits = QubWeb_PadState (out x, out y);
+            dpad = bits & Arrows;
             stick = Axis (stick, x, Left, Right);
             stick = Axis (stick, y, Down, Up);
             now = bits | stick;

@@ -3,7 +3,8 @@
 // Mac:     unity build --target StandaloneOSX --execute-method QubBuild.BuildMac --output Builds/Mac/QUB3D.app
 // Windows: unity build --target StandaloneWindows64 --execute-method QubBuild.BuildWindows --output Builds/Windows/QUB3D.exe
 // Linux:   unity build --target StandaloneLinux64 --execute-method QubBuild.BuildLinux --output Builds/Linux/QUB3D.x86_64
-// (build-mac.sh and build-desktop.sh wrap these and zip the results.)
+// Web:     unity build --target WebGL --execute-method QubBuild.BuildWeb --output Builds/Web
+// (build-mac.sh, build-desktop.sh and build-web.sh wrap these.)
 using System;
 using System.IO;
 using System.Linq;
@@ -125,6 +126,28 @@ public static class QubBuild
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneLinux64)
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64);
         BuildDesktop(output, BuildTarget.StandaloneLinux64);
+    }
+
+    // The web player: a page filling the browser window (Assets/WebGLTemplates/QUB3D), gzipped files
+    // the server sends as they are (see Web/nginx-qub3d.conf), cached by the browser between visits.
+    public static void BuildWeb()
+    {
+        string output = GetArg("-buildOutput") ?? "Builds/Web";
+        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.WebGL, BuildTarget.WebGL);
+        PlayerSettings.WebGL.template = "PROJECT:QUB3D";
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+        PlayerSettings.WebGL.decompressionFallback = false;
+        PlayerSettings.WebGL.nameFilesAsHashes = true;
+        PlayerSettings.WebGL.dataCaching = true;
+        PlayerSettings.WebGL.showDiagnostics = false;
+        PlayerSettings.runInBackground = false;
+        AppIdentity.Apply();
+        MacPlugin();
+        InputAxes.Apply();
+        AudioConfig.Apply();
+        if (!GameAudioBankBuilder.Refresh() || !OutlineMaterialBuilder.Refresh()) { EditorApplication.Exit(1); return; }
+        Build(output, BuildTarget.WebGL);
     }
 
     // What every desktop build shares: Mono, a resizable 1280x800 window, paused when in the background.
