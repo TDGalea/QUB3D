@@ -12,9 +12,15 @@ public static class Haptics
     const float ExtraDelay = 0.02f;   // on top of Unity's mix buffers: the phone's own output path (tunable)
     const int CubeAmplitude = 110, ConfirmAmplitude = 200;   // 1..255, where supported
 
+    // Pads get longer, matching pulses (PadRumble): their motors barely stir in a phone's 25 ms.
+    const float PadCube = 0.08f, PadConfirm = 0.12f, PadGameOver = 0.4f;
+
+    // Anything to vibrate: the phone, or a pad that rumbles. The vibration toggles show only then.
+    public static bool Available { get { return PhoneVibrates || PadRumble.Count > 0; } }
+
     static bool Enabled { get { return PlayerPrefs.GetInt ("VibrationEnabled") == 1; } }
 
-    public static void CubeDestroyed () { if (Enabled) Later (AudioDelay, CubeMs, CubeAmplitude); }
+    public static void CubeDestroyed () { if (Enabled) Later (AudioDelay, CubeMs, CubeAmplitude, PadCube); }
 
     // Seconds from triggering a sound to hearing it, as far as Unity knows (its mix buffers) plus a
     // little for the phone's own output path.
@@ -33,27 +39,32 @@ public static class Haptics
 
     // Pulses waiting for their moment, fired from a small runner's Update (each new vibration
     // replaces the one before, so the delay can't be left to the vibrator itself).
-    struct Pending { public float due; public long ms; public int amplitude; }
+    struct Pending { public float due; public long ms; public int amplitude; public float padSeconds; }
     static readonly System.Collections.Generic.List<Pending> pending = new System.Collections.Generic.List<Pending> ();
     static Runner runner;
 
-    static void Later (float delay, long ms, int amplitude) {
+    static void Later (float delay, long ms, int amplitude, float padSeconds) {
         if (runner == null) {
             var go = new GameObject ("Haptics");
             Object.DontDestroyOnLoad (go);
             runner = go.AddComponent<Runner> ();
         }
-        pending.Add (new Pending { due = Time.unscaledTime + delay, ms = ms, amplitude = amplitude });
+        pending.Add (new Pending { due = Time.unscaledTime + delay, ms = ms, amplitude = amplitude, padSeconds = padSeconds });
     }
 
     class Runner : MonoBehaviour {
         void Update () {
             for (int i = 0; i < pending.Count; i++)
-                if (Time.unscaledTime >= pending [i].due) { Pulse (pending [i].ms, pending [i].amplitude); pending.RemoveAt (i--); }
+                if (Time.unscaledTime >= pending [i].due) { Both (pending [i].ms, pending [i].amplitude, pending [i].padSeconds); pending.RemoveAt (i--); }
         }
     }
-    public static void GameOver () { if (Enabled) Pulse (GameOverMs, 255); }
-    public static void Confirm () { Pulse (ConfirmMs, ConfirmAmplitude); }   // vibration was just switched on
+    public static void GameOver () { if (Enabled) Both (GameOverMs, 255, PadGameOver); }
+    public static void Confirm () { Both (ConfirmMs, ConfirmAmplitude, PadConfirm); }   // vibration was just switched on
+
+    static void Both (long ms, int amplitude, float padSeconds) {
+        Pulse (ms, amplitude);
+        PadRumble.Pulse (amplitude / 255f, padSeconds);
+    }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
     static AndroidJavaObject vibrator, attributes;
@@ -85,6 +96,8 @@ public static class Haptics
         }
     }
 
+    static bool PhoneVibrates { get { if (!ready) Init (); return vibrator != null; } }
+
     static void Pulse (long ms, int amplitude) {
         if (!ready) Init ();
         if (vibrator == null) return;
@@ -102,6 +115,7 @@ public static class Haptics
         }
     }
 #else
+    static bool PhoneVibrates { get { return false; } }
     static void Pulse (long ms, int amplitude) { }
 #endif
 }

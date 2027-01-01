@@ -74,8 +74,11 @@ public class MainMenuController : MonoBehaviour {
 	}
 
 	void Update(){
+		if (settingsPanel.activeInHierarchy) ShowVibrationRow ();
 		if (Controls.MenuBackPressed ()) {
-			if (controlsPage != null && controlsPage.gameObject.activeSelf) {
+			if (UiKit.Asking) {
+				UiKit.CancelAsk ();                             // e.g. "Continue previous game?": back to the mode page
+			} else if (controlsPage != null && controlsPage.gameObject.activeSelf) {
 				if (!controlsPage.Listening) CloseControls ();     // (while listening, Back cancels that instead)
 			} else if (inSettings || inHighscore) {
 				MainMenuBtn ();
@@ -496,37 +499,64 @@ public class MainMenuController : MonoBehaviour {
 	// Under the MUSIC and SOUND rows in settings. The ON/OFF toggles (here and in the pause menu)
 	// still switch each fully off; the sliders set the level it comes back at.
 
+	// The settings rows top first, each with the volume slider under it (MUSIC, SOUND) or null.
+	readonly List<KeyValuePair<RectTransform, RectTransform>> settingsRows = new List<KeyValuePair<RectTransform, RectTransform>> ();
+	GameObject vibrationRow;
+	const float RowH = 130f, RowGap = 5f, SliderH = 52f;
+
 	void BuildVolumeSliders () {
 		Transform content = settingsPanel.transform.Find ("Settings Scroll View/Viewport/Content");
 		var ordered = new System.Collections.Generic.List<RectTransform> ();
 		foreach (Transform row in content) ordered.Add ((RectTransform)row);
 		ordered.Sort ((a, b) => b.anchoredPosition.y.CompareTo (a.anchoredPosition.y));     // top first
-		const float rowH = 130f, gap = 5f, sliderH = 52f;
-		float y = -10f;
+		vibrationRow = vibrationEnabled.GetComponentInParent<Button> (true).transform.parent.gameObject;
 		foreach (RectTransform row in ordered) {
-			row.anchoredPosition = new Vector2 (row.anchoredPosition.x, y);
-			y -= rowH + gap;
+			RectTransform holder = null;
 			string label = RowLabel (row).ToUpperInvariant ();
 			if (label.Contains ("MUSIC") || label.Contains ("SOUND")) {
 				bool music = label.Contains ("MUSIC");
 				label = music ? "MUSIC" : "SOUND";
-				RectTransform holder = UiKit.Rect (content, label + " Volume", Vector2.zero, new Vector2 (row.sizeDelta.x, sliderH));
+				holder = UiKit.Rect (content, label + " Volume", Vector2.zero, new Vector2 (row.sizeDelta.x, SliderH));
 				holder.anchorMin = holder.anchorMax = new Vector2 (0.5f, 1f);
 				holder.pivot = new Vector2 (0.5f, 1f);
-				holder.anchoredPosition = new Vector2 (row.anchoredPosition.x, y);
-				Text pct = UiKit.Label (holder, "Level", "", MenuFont, 22, new Vector2 (150, 0), new Vector2 (70, sliderH));
+				Text pct = UiKit.Label (holder, "Level", "", MenuFont, 22, new Vector2 (150, 0), new Vector2 (70, SliderH));
 				float start = music ? GameAudio.MusicLevel : GameAudio.SoundLevel;
 				pct.text = Mathf.RoundToInt (start * 100).ToString () + "%";
-				UiKit.Slider (holder, "Slider", new Vector2 (-30, 0), new Vector2 (280, sliderH), start,
+				UiKit.Slider (holder, "Slider", new Vector2 (-30, 0), new Vector2 (280, SliderH), start,
 					v => {
 						if (music) GameAudio.SetMusicLevel (v); else GameAudio.SetSoundLevel (v);
 						pct.text = Mathf.RoundToInt (v * 100).ToString () + "%";
 					},
 					() => { PlayerPrefs.Save (); if (!music) GameAudio.Click (); });       // sample the new sound level
-				y -= sliderH + gap;
+			}
+			settingsRows.Add (new KeyValuePair<RectTransform, RectTransform> (row, holder));
+		}
+		ShowVibrationRow ();
+	}
+
+	// The VIBRATION row only while there's something to vibrate (a phone, a pad that rumbles); the
+	// rows below close up when it's gone.
+	void ShowVibrationRow () {
+		bool show = Haptics.Available;
+		if (vibrationRow.activeSelf == show && settingsLaidOut) return;
+		vibrationRow.SetActive (show);
+		LayOutSettings ();
+	}
+	bool settingsLaidOut;
+
+	void LayOutSettings () {
+		settingsLaidOut = true;
+		float y = -10f;
+		foreach (var r in settingsRows) {
+			if (!r.Key.gameObject.activeSelf) continue;
+			r.Key.anchoredPosition = new Vector2 (r.Key.anchoredPosition.x, y);
+			y -= RowH + RowGap;
+			if (r.Value != null) {
+				r.Value.anchoredPosition = new Vector2 (r.Key.anchoredPosition.x, y);
+				y -= SliderH + RowGap;
 			}
 		}
-		SetHeight (content, -y + 10f);
+		SetHeight (settingsPanel.transform.Find ("Settings Scroll View/Viewport/Content"), -y + 10f);
 	}
 
 	static string RowLabel (Transform row) {

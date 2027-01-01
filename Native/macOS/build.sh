@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 OUT="../../Assets/Plugins/macOS/QubMac.bundle"
 mkdir -p "$OUT/Contents/MacOS"
 clang -bundle -fobjc-arc -O2 -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 \
-      -framework Foundation -framework AppKit -framework GameController -o "$OUT/Contents/MacOS/QubMac" QubMac.m
+      -framework Foundation -framework AppKit -framework GameController -framework CoreHaptics -o "$OUT/Contents/MacOS/QubMac" QubMac.m
 cat > "$OUT/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

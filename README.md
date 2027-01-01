@@ -38,10 +38,24 @@ While I'm sure Claude could've done it without, it surely would have taken a lot
 
 <h3>Install:</h3>
 <p>
-	Obtain the APK from the releases section.<br/>
+	Everything is in the releases section.
+</p>
+<p>
+	<b>Android:</b> get the APK.<br/>
 	If you're here on your Android device, you can download it directly and open it.<br/>
 	If you're on a PC, you can use ADB, or send the APK to your phone and use a file manager.<br/>
 	If you've never installed an APK manually before, Android will ask you to allow installs from whatever app you open it from. This does not happen with ADB.
+</p>
+<p>
+	<b>Mac:</b> get the mac zip, unzip it and move QUB3D to Applications.<br/>
+	The app isn't notarised by Apple, so the first time, right-click it and choose Open (or allow it under System Settings &gt; Privacy &amp; Security).
+</p>
+<p>
+	<b>Windows:</b> get the windows zip, unzip it anywhere and run QUB3D.exe.<br/>
+	SmartScreen may warn about an unrecognised app: choose More info, then Run anyway.
+</p>
+<p>
+	<b>Linux:</b> get the linux zip, unzip it anywhere and run QUB3D.x86_64.
 </p>
 
 ### Features:

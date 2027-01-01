@@ -1,6 +1,9 @@
 // Command-line builds for QUB3D.
 // Android: unity build --target Android --execute-method QubBuild.BuildAndroid --output Builds/QUB3D.apk
 // Mac:     unity build --target StandaloneOSX --execute-method QubBuild.BuildMac --output Builds/Mac/QUB3D.app
+// Windows: unity build --target StandaloneWindows64 --execute-method QubBuild.BuildWindows --output Builds/Windows/QUB3D.exe
+// Linux:   unity build --target StandaloneLinux64 --execute-method QubBuild.BuildLinux --output Builds/Linux/QUB3D.x86_64
+// (build-mac.sh and build-desktop.sh wrap these and zip the results.)
 using System;
 using System.IO;
 using System.Linq;
@@ -34,6 +37,7 @@ public static class QubBuild
         EditorUserBuildSettings.buildAppBundle = false;
         AppIdentity.Apply();
         MacPlugin();
+        InputAxes.Apply();
         AudioConfig.Apply();
         if (!ConfigureSigning()) { EditorApplication.Exit(1); return; }
 
@@ -100,21 +104,44 @@ public static class QubBuild
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX)
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX);
 
-        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
         UnityEditor.OSXStandalone.UserBuildSettings.architecture = UnityEditor.Build.OSArchitecture.x64ARM64;
+        PlayerSettings.macRetinaSupport = true;
+        PlayerSettings.macOS.buildNumber = AppIdentity.VersionCode.ToString();
+        PlayerSettings.macOS.applicationCategoryType = "public.app-category.puzzle-games";
+        BuildDesktop(output, BuildTarget.StandaloneOSX);
+    }
+
+    public static void BuildWindows()
+    {
+        string output = GetArg("-buildOutput") ?? "Builds/Windows/QUB3D.exe";
+        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64);
+        BuildDesktop(output, BuildTarget.StandaloneWindows64);
+    }
+
+    public static void BuildLinux()
+    {
+        string output = GetArg("-buildOutput") ?? "Builds/Linux/QUB3D.x86_64";
+        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneLinux64)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64);
+        BuildDesktop(output, BuildTarget.StandaloneLinux64);
+    }
+
+    // What every desktop build shares: Mono, a resizable 1280x800 window, paused when in the background.
+    static void BuildDesktop(string output, BuildTarget target)
+    {
+        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
         PlayerSettings.defaultScreenWidth = 1280;
         PlayerSettings.defaultScreenHeight = 800;
         PlayerSettings.resizableWindow = true;
-        PlayerSettings.macRetinaSupport = true;
         PlayerSettings.runInBackground = false;
-        PlayerSettings.macOS.buildNumber = AppIdentity.VersionCode.ToString();
-        PlayerSettings.macOS.applicationCategoryType = "public.app-category.puzzle-games";
         AppIdentity.Apply();
         MacPlugin();
+        InputAxes.Apply();
         AudioConfig.Apply();
         if (!GameAudioBankBuilder.Refresh() || !OutlineMaterialBuilder.Refresh()) { EditorApplication.Exit(1); return; }
-        Build(output, BuildTarget.StandaloneOSX);
+        Build(output, target);
     }
 
     static void Build(string output, BuildTarget target)

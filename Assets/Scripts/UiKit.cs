@@ -64,15 +64,32 @@ public static class UiKit
     }
 
     // A yes/no question on its own overlay. The overlay closes itself before calling back.
+    // The question showing, if any. Back should close it (CancelAsk) rather than reach the menu behind.
+    public static bool Asking { get { return asking != null; } }
+    static GameObject asking, askedFrom;
+
+    // Closes the question without answering it; the highlight goes back to the button that asked.
+    public static void CancelAsk () {
+        if (asking == null) return;
+        GameAudio.Click ();
+        Object.Destroy (asking);
+        asking = null;
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es != null && askedFrom != null && askedFrom.activeInHierarchy) es.SetSelectedGameObject (askedFrom);
+    }
+
     public static void Ask (Canvas canvas, Font font, string question, UnityAction yes, UnityAction no) {
         RectTransform o = Overlay (canvas, "Question");
+        asking = o.gameObject;
+        var current = UnityEngine.EventSystems.EventSystem.current;
+        askedFrom = current != null ? current.currentSelectedGameObject : null;
         var box = Picture (o, "Box", UiIcons.Bar (false, UiSkin.Ink), Color.white, Vector2.zero, new Vector2 (400, 260));
         box.type = Image.Type.Sliced;
         box.raycastTarget = true;
         var q = Label (box.transform, "Question", question, font, 30, new Vector2 (0, 50), new Vector2 (360, 120));
         q.horizontalOverflow = HorizontalWrapMode.Wrap;
-        Button (box.transform, "Yes", "", new Vector2 (-80, -60), 110, () => { GameAudio.Click (); Object.Destroy (o.gameObject); yes (); }, "YES", font, 28);
-        Button (box.transform, "No", "", new Vector2 (80, -60), 110, () => { GameAudio.Click (); Object.Destroy (o.gameObject); no (); }, "NO", font, 28);
+        Button (box.transform, "Yes", "", new Vector2 (-80, -60), 110, () => { GameAudio.Click (); Object.Destroy (o.gameObject); asking = null; yes (); }, "YES", font, 28);
+        Button (box.transform, "No", "", new Vector2 (80, -60), 110, () => { GameAudio.Click (); Object.Destroy (o.gameObject); asking = null; no (); }, "NO", font, 28);
     }
 
     // A horizontal 0..1 slider. onRelease fires when the finger lifts (e.g. to play a sample sound).

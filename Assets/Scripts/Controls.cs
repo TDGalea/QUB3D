@@ -112,13 +112,16 @@ public static class Controls
     public static bool BackPressed () { return EscapePressed () || PadFallback (KeyCode.JoystickButton1); }
     public static bool MenuBackPressed () { return EscapePressed () || Down (KeyCode.JoystickButton1); }
     public static bool EscapePressed () { return Input.GetKeyDown (KeyCode.Escape); }
-    public static bool StartPressed () { return PadFallback (KeyCode.JoystickButton10); }
+    // START, or the button beside it (Options / View / Select): pads differ on which one says "menu".
+    public static bool StartPressed () { return PadFallback (KeyCode.JoystickButton10) || PadFallback (KeyCode.JoystickButton11); }
 
     static bool PadFallback (KeyCode k) { return Down (k) && !IsBound ((int)k); }
 
-    // A key (or a Mac controller's button presented as one: see MacPad) pressed this frame, or held.
-    public static bool Down (KeyCode k) { return Input.GetKeyDown (k) || MacPad.Pressed (k); }
-    public static bool Hold (KeyCode k) { return Input.GetKey (k) || MacPad.Held (k); }
+    // A key (or a desktop controller's button presented as one: see Pad) pressed this frame, or held.
+    // Where Pad translates Unity's own pad buttons, those are left to it.
+    public static bool Down (KeyCode k) { return (Unity (k) && Input.GetKeyDown (k)) || Pad.Pressed (k); }
+    public static bool Hold (KeyCode k) { return (Unity (k) && Input.GetKey (k)) || Pad.Held (k); }
+    static bool Unity (KeyCode k) { return !Pad.Translates || k < KeyCode.JoystickButton0; }
 
     public static bool IsBound (int code) {
         Load ();
@@ -154,12 +157,13 @@ public static class Controls
                 if (k == KeyCode.None || k == KeyCode.Escape) continue;
                 if (k >= KeyCode.Mouse0 && k <= KeyCode.Mouse6) continue;
                 if (k >= KeyCode.Joystick1Button0) continue;            // Joystick1Button0 ... Joystick8Button19
+                if (!Unity (k)) continue;                               // Pad gives these
                 list.Add (k);
             }
             listenable = list.ToArray ();
         }
         for (int r = 0; r < RemoteCount; r++) if (KeyDown (RemoteBase + r)) return RemoteBase + r;
-        KeyCode pad = MacPad.AnyPressed ();
+        KeyCode pad = Pad.AnyPressed ();
         if (pad != KeyCode.None) return (int)pad;
         if (!Input.anyKeyDown) return None;
         foreach (KeyCode k in listenable) if (Input.GetKeyDown (k)) return (int)k;

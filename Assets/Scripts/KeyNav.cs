@@ -89,8 +89,8 @@ public class KeyNav : MonoBehaviour
             Selectable current = es.currentSelectedGameObject != null ? es.currentSelectedGameObject.GetComponent<Selectable> () : null;
             bool valid = current != null && candidates.Contains (current);
             // The EventSystem presses buttons and steps sliders for keys it reads itself, but not for a
-            // Mac controller (MacPad), so do that here: Select presses once the highlight is showing.
-            bool padPress = Using && valid && MacPad.Pressed (KeyCode.JoystickButton0);
+            // Mac controller (Pad), so do that here: Select presses once the highlight is showing.
+            bool padPress = Pad.Native && Using && valid && Pad.Pressed (KeyCode.JoystickButton0);
 
             if (dir != Vector2Int.zero || confirm) {
                 if (!Using || !valid) {
@@ -107,7 +107,7 @@ public class KeyNav : MonoBehaviour
                 bool sliderTakes = slider != null && dir.y == 0 && slider.direction <= Slider.Direction.RightToLeft;
                 if (sliderTakes) {
                     sliderMoved = true;                 // the EventSystem steps the slider
-                    if (MacPad.Held (KeyCode.LeftArrow) || MacPad.Held (KeyCode.RightArrow))
+                    if (Pad.HeldUnseen (KeyCode.LeftArrow) || Pad.HeldUnseen (KeyCode.RightArrow))
                         ExecuteEvents.Execute (current.gameObject, new AxisEventData (es) { moveDir = dir.x < 0 ? MoveDirection.Left : MoveDirection.Right }, ExecuteEvents.moveHandler);
                 }
                 else { Selectable next = Find (current, dir); if (next != null) Select (next); }

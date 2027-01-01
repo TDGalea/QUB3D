@@ -66,19 +66,20 @@ public class LevelController : MonoBehaviour {
 			musicOnBtn.SetActive (true);
 			GameAudio.StopMusic ();
 		}
-		if (PlayerPrefs.GetInt ("VibrationEnabled") == 1) {
-			vibDisablBtn.SetActive (false);
-			vibEnablerBtn.SetActive (true);
-		} 
-		else {
-			vibDisablBtn.SetActive (true);
-			vibEnablerBtn.SetActive (false);		
-		}
+		ShowVibration ();
+	}
+
+	// The vibration toggle shows only while there's something to vibrate (a phone, a pad that rumbles).
+	void ShowVibration () {
+		bool show = Haptics.Available, on = PlayerPrefs.GetInt ("VibrationEnabled") == 1;
+		vibEnablerBtn.SetActive (show && on);             // (named backwards: "Enabler" shows while it's on)
+		vibDisablBtn.SetActive (show && !on);
 	}
 
 	// Back (Escape / Android back) or the Pause key: pause, or resume if already paused. Back is
 	// left alone while it's cancelling a blue colour pick or a menu overlay (name entry) is open.
 	void Update(){
+		if (pausePanel.activeInHierarchy) ShowVibration ();
 		if (gameOver || KeyNav.Modal != null) return;
 		bool back = (pausePanel.activeSelf ? Controls.MenuBackPressed () : Controls.BackPressed ()) && !gameScript.BackConsumed && !gameScript.pickingColour;
 		if (back || Controls.Pressed (GameAction.Pause) || Controls.StartPressed ()) {
@@ -150,8 +151,7 @@ public class LevelController : MonoBehaviour {
 			GameAudio.Click ();
 		}
 		PlayerPrefs.SetInt ("VibrationEnabled", 0);
-		vibEnablerBtn.SetActive (false);
-		vibDisablBtn.SetActive (true);
+		ShowVibration ();
 	}
 	public void VibDisable(){
 		if (PlayerPrefs.GetInt ("SoundEnabled") == 1) {
@@ -159,8 +159,7 @@ public class LevelController : MonoBehaviour {
 		}
 		PlayerPrefs.SetInt ("VibrationEnabled", 1);
 		Haptics.Confirm ();
-		vibEnablerBtn.SetActive (true);
-		vibDisablBtn.SetActive (false);
+		ShowVibration ();
 	}
 
 	public void Restart(){
