@@ -78,3 +78,6 @@ crashlytics-build.properties
 # The global leaderboard key, written only during builds (Assets/Editor/ScoreKey.cs)
 /Assets/Resources/ScoreKey.txt
 /Assets/Resources/ScoreKey.txt.meta
+
+# Score server test databases
+/Web/scores/**/*.db
